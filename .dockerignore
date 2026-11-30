@@ -1,0 +1,27 @@
+# Files that must never be copied into the image (or even sent to Docker).
+
+# secrets and private data
+.env
+data
+*.docx
+*.pdf
+
+# version control, editors, virtual environment, caches
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.pyc
+.vscode
+.idea
+.DS_Store
+.claude
+
+# old backups and scratch files (same list as .gitignore)
+src/api_old.py
+src/api_before_5d.py
+src/fake.txt
+src/test.py
+frontend/wifiviewer.py
+frontend/index.html

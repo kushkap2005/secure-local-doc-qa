@@ -1,0 +1,35 @@
+# One command to run the whole app:  docker compose up
+# Needs RAG_PASSPHRASE exported in your terminal first (never stored in a file)
+# and DOCRAG_SECRET_KEY in a .env file next to this one (see .env.example).
+
+services:
+  app:
+    build: .
+    image: secure-doc-qa:latest
+    container_name: secure-doc-qa
+
+    # Reachable only from this computer: http://localhost:8000
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    environment:
+      # Compose stops with a clear message if either one is missing.
+      RAG_PASSPHRASE: ${RAG_PASSPHRASE:?Export RAG_PASSPHRASE first (the encryption passphrase)}
+      DOCRAG_SECRET_KEY: ${DOCRAG_SECRET_KEY:?Put DOCRAG_SECRET_KEY in the .env file (see .env.example)}
+      # Ollama keeps running on the host computer; this is the host's address
+      # as seen from inside the container.
+      OLLAMA_HOST: http://host.docker.internal:11434
+      NO_PROXY: host.docker.internal,localhost,127.0.0.1
+      # Nothing should phone home.
+      ANONYMIZED_TELEMETRY: "False"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+
+    volumes:
+      # Databases, vector store, stored PDFs: kept when the container is removed.
+      - ragdata:/app/data
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  ragdata:
