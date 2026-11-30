@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import fitz  # PyMuPDF
 
-from form_fields import add_form_fields, find_pairs
+from form_fields import add_form_fields, field_line, find_pairs, page_field_lines
 
 PASSED = []
 
@@ -119,5 +119,29 @@ class Broken:
         raise RuntimeError("boom")
 
 check("an error inside the helper returns the original text", add_form_fields(Broken(), "abc") == "abc")
+
+# 5. One line per field, with synonyms for labels the table knows.
+check("field_line: known label gets synonyms",
+      field_line("Name", "Alice") == "Name (candidate name, applicant name, who is the candidate): Alice")
+check("field_line: apostrophes and case are ignored",
+      field_line("Candidate\u2019s Name:", "Alice").startswith("Candidate\u2019s Name (candidate name, applicant name"))
+check("field_line: unknown label stays plain", field_line("Hall", "B-12") == "Hall: B-12")
+
+doc, page = make_form()
+lines = page_field_lines(page)
+check("page_field_lines: five lines for the form", len(lines) == 5)
+check("page_field_lines: Name line", "Name (candidate name, applicant name, who is the candidate): Alice Example" in lines)
+check("page_field_lines: Application Number line",
+      "Application Number (registration number, application ID): 12345678" in lines)
+check("page_field_lines: Date of Birth line", any(l.startswith("Date of Birth (DOB, born, birthday, when was the candidate born)") for l in lines))
+check("page_field_lines: label without a synonym stays plain", "Category: General" in lines)
+doc.close()
+
+for name, make in [("paragraphs", make_paragraphs), ("two columns", make_two_columns),
+                   ("slide", make_slide), ("empty page", make_empty)]:
+    doc, page = make()
+    check(f"page_field_lines: {name} gives no lines", page_field_lines(page) == [])
+    doc.close()
+check("page_field_lines: an error inside returns []", page_field_lines(Broken()) == [])
 
 print(f"\nALL PASSED ({len(PASSED)} checks)")

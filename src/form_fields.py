@@ -15,12 +15,21 @@ What it does
 It looks at WHERE each piece of text sits on the page. A short text at the left
 edge, with another piece of text to its right on the same line, is read as
 "label: value". If a page has at least MIN_PAIRS of these it is treated as a
-form, and the recovered lines are put in front of the page's normal text.
+form.
 
-A normal page (paragraphs, slides, two columns) has no such pairs, so it is
-returned exactly as it was. Nothing is ever removed, only added.
+Each pair then becomes its OWN small chunk, written as "Name (candidate,
+applicant): Alice". Two reasons, both measured with the app's reranker:
+  1. A short chunk scores far higher than one big chunk holding twelve fields.
+  2. The reranker matches words, not meaning. A question says "candidate" but the
+     form says "Name", so a few synonyms (the SYNONYMS table below) are written
+     next to the label when the chunk is created. This only changes the stored
+     text, never the answer rules, and a question about something else still
+     scores far below the refusal gate.
 
-Used from ingest.py:   text = add_form_fields(page, text)
+A normal page (paragraphs, slides, two columns) has no such pairs, so nothing
+extra is created for it.
+
+Used from ingest.py:   form_lines[page_number] = page_field_lines(page)
 """
 
 import re
@@ -114,3 +123,91 @@ def add_form_fields(page, text: str) -> str:
         return text
     lines = "\n".join(f"{label}: {value}" for label, value in pairs)
     return f"Form fields on this page (label: value):\n{lines}\n\n{text}"
+
+
+# Words people use in questions, written next to the form's own label.
+# Keys are labels in lower case with punctuation removed (see _key). Edit freely.
+# Wordings chosen by measuring them with the app's reranker (eval/form_check.py): the label's
+# own words plus the phrases people really ask with. Keep them short and about that one field.
+NAME_WORDS = ["candidate name", "applicant name", "who is the candidate"]
+BIRTH_WORDS = ["born", "birthday", "when was the candidate born"]
+
+SYNONYMS = {
+    "name": NAME_WORDS,
+    "candidate name": NAME_WORDS,
+    "candidates name": NAME_WORDS,
+    "name of candidate": NAME_WORDS,
+    "name of the candidate": NAME_WORDS,
+    "applicant name": NAME_WORDS,
+    "applicants name": NAME_WORDS,
+    "full name": NAME_WORDS,
+    "fathers name": ["father", "parent"],
+    "father name": ["father", "parent"],
+    "name of father": ["father", "parent"],
+    "mothers name": ["mother", "parent"],
+    "mother name": ["mother", "parent"],
+    "name of mother": ["mother", "parent"],
+    "application number": ["registration number", "application ID"],
+    "application no": ["registration number", "application ID", "application number"],
+    "application id": ["registration number", "application number"],
+    "registration number": ["application number", "registration ID"],
+    "registration no": ["application number", "registration number"],
+    "roll number": ["roll no", "seat number", "hall ticket number"],
+    "roll no": ["roll number", "seat number", "hall ticket number"],
+    "date of birth": ["DOB"] + BIRTH_WORDS,
+    "dob": ["date of birth"] + BIRTH_WORDS,
+    "birth date": ["date of birth", "DOB"] + BIRTH_WORDS,
+    "gender": ["sex", "male or female"],
+    "sex": ["gender", "male or female"],
+    "exam date": ["date of exam", "examination date", "test date"],
+    "date of exam": ["exam date", "examination date", "test date"],
+    "date of examination": ["exam date", "test date"],
+    "exam centre": ["exam center", "venue", "test centre"],
+    "exam center": ["exam centre", "venue", "test center"],
+    "test centre": ["exam centre", "venue", "test center"],
+    "test center": ["exam center", "venue", "test centre"],
+    "test city": ["exam city", "city", "venue"],
+    "exam city": ["test city", "city", "venue"],
+    "reporting time": ["report at", "entry time", "time"],
+    "email": ["email address", "email ID", "mail"],
+    "email id": ["email address", "email", "mail"],
+    "mobile number": ["phone number", "contact number", "mobile no"],
+    "mobile no": ["phone number", "contact number", "mobile number"],
+    "phone number": ["mobile number", "contact number"],
+    "contact number": ["phone number", "mobile number"],
+    "address": ["residence", "location"],
+    "nationality": ["country", "citizen"],
+}
+
+
+def _key(label: str) -> str:
+    """'Candidate's Name:' -> 'candidates name' (lower case, no punctuation)."""
+    label = re.sub(r"['\u2019`]", "", label.lower())
+    return re.sub(r"[^a-z0-9]+", " ", label).strip()
+
+
+def field_line(label: str, value: str) -> str:
+    """One field as one line, with its synonyms in brackets when the table knows the label.
+
+    Name, 'Alice'      ->  Name (candidate, applicant): Alice
+    Hall, 'B-12'       ->  Hall: B-12                 (label not in the table)
+    """
+    label = label.rstrip(": ")
+    extra = SYNONYMS.get(_key(label))
+    if extra:
+        return f"{label} ({', '.join(extra)}): {value}"
+    return f"{label}: {value}"
+
+
+def page_field_lines(page) -> List[str]:
+    """The field lines for one page, or [] when the page is not a form.
+
+    Never lets a problem in this helper stop an upload: on any error it returns [].
+    """
+    try:
+        pairs = find_pairs(page)
+    except Exception:
+        return []
+    if len(pairs) < MIN_PAIRS:
+        return []
+    return [field_line(label, value) for label, value in pairs]

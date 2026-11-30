@@ -5,7 +5,7 @@ chunks ready for embedding.
 
 import fitz  # PyMuPDF
 from page_reader import PageEnricher
-from form_fields import add_form_fields
+from form_fields import page_field_lines
 from doc_loaders import SUPPORTED_EXTENSIONS, load_pages
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -27,7 +27,9 @@ class PasswordRequiredError(Exception):
     pass
 
 
-def extract_pages(pdf_path: str, password: Optional[str] = None, enrich: bool = True) -> List[tuple[int, str]]:
+def extract_pages(pdf_path: str, password: Optional[str] = None, enrich: bool = True,
+                  form_lines: Optional[dict] = None) -> List[tuple[int, str]]:
+    # form_lines: pass an empty dict to also get {page_number: ["Label: value", ...]} for form-like pages
     try:
         doc = fitz.open(pdf_path)
     except Exception as e:
@@ -47,7 +49,8 @@ def extract_pages(pdf_path: str, password: Optional[str] = None, enrich: bool = 
         text = page.get_text("text")
         if enricher:
             text = enricher.enrich(page, text)
-        text = add_form_fields(page, text)
+        if form_lines is not None:
+            form_lines[i + 1] = page_field_lines(page)
         pages.append((i + 1, text))
     doc.close()
     return pages
@@ -101,14 +104,31 @@ def ingest_pdf(pdf_path, chunk_size: int = 800, overlap: int = 150, password: Op
     """
 
     filename = Path(pdf_path).name
-    pages = extract_pages(pdf_path, password=password)
+    form_lines = {}
+    pages = extract_pages(pdf_path, password=password, form_lines=form_lines)
 
     if all(not text.strip() for _, text in pages):
         raise ValueError(
             f"No extractable text found in '{filename}' — it may be a scanned PDF with no text layer."
         )
 
-    return _pages_to_chunks(pages, filename, chunk_size, overlap)
+    return _pages_to_chunks(pages, filename, chunk_size, overlap) + _form_chunks(form_lines, filename)
+
+
+def _form_chunks(form_lines: dict, filename: str) -> List[Chunk]:
+    """One small chunk per form field (see form_fields.py). Ids end in _f<n> so they never clash with _c<n>."""
+    chunks = []
+    for page_num, lines in form_lines.items():
+        for n, line in enumerate(lines):
+            chunks.append(
+                Chunk(
+                    text=line,
+                    source_file=filename,
+                    page_number=page_num,
+                    chunk_id=f"{filename}_p{page_num}_f{n}",
+                )
+            )
+    return chunks
 
 
 def _pages_to_chunks(pages, filename: str, chunk_size: int = 800, overlap: int = 150) -> List[Chunk]:
