@@ -5,6 +5,7 @@ chunks ready for embedding.
 
 import fitz  # PyMuPDF
 from page_reader import PageEnricher
+from form_fields import add_form_fields
 from doc_loaders import SUPPORTED_EXTENSIONS, load_pages
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -46,6 +47,7 @@ def extract_pages(pdf_path: str, password: Optional[str] = None, enrich: bool = 
         text = page.get_text("text")
         if enricher:
             text = enricher.enrich(page, text)
+        text = add_form_fields(page, text)
         pages.append((i + 1, text))
     doc.close()
     return pages
