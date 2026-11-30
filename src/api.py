@@ -35,6 +35,9 @@ import logging
 import threading
 from starlette.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 from pydantic import BaseModel, Field
 
 from auth import (
@@ -552,3 +555,24 @@ def admin_change_document_level(
 
     set_document_permission(file_hash, body.min_role)
     return {"file_hash": file_hash, "min_role": body.min_role}
+
+# ---------------------------------------------------------------------------
+# Web page: served by this same server
+# ---------------------------------------------------------------------------
+# The browser page (frontend/) is served from the API's own address, so one
+# running process is the whole app: open http://localhost:8000. frontend/api.js
+# already talks to the same address when the page is opened on port 8000.
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+
+@app.get("/", include_in_schema=False)
+def web_page():
+    """The main page."""
+    return FileResponse(FRONTEND_DIR / "index_new.html")
+
+
+# Mounted last, so it can never shadow an API route defined above. The page's
+# own files (style.css, api.js, new_features/..., vendor/pdfjs/...) are looked
+# up here.
+app.mount("/", StaticFiles(directory=FRONTEND_DIR), name="frontend")
