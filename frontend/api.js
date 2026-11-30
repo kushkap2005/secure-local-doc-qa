@@ -11,6 +11,7 @@ const API_BASE = window.location.port === "8000" ? "" : "http://127.0.0.1:8000";
 
 const REQUEST_TIMEOUT_MS = 15000;
 const ASK_TIMEOUT_MS = 120000; // local LLM generation can be slow
+const UPLOAD_TIMEOUT_MS = 900000; // 15 min: a big PDF is embedded on the CPU and can take minutes
 
 // Held in module state, not exposed globally — app.js only ever touches it
 // through Api.setToken(). Attached automatically to every request below;
@@ -184,7 +185,7 @@ const Api = {
 
       xhr.open("POST", `${API_BASE}/upload`);
       if (authToken) xhr.setRequestHeader("Authorization", `Bearer ${authToken}`);
-      xhr.timeout = ASK_TIMEOUT_MS;
+      xhr.timeout = UPLOAD_TIMEOUT_MS;
 
       xhr.upload.addEventListener("progress", (e) => {
         if (e.lengthComputable && onProgress) {
@@ -213,7 +214,7 @@ const Api = {
       });
 
       xhr.addEventListener("timeout", () => {
-        resolve({ ok: false, status: 0, message: "The upload timed out.", data: null });
+        resolve({ ok: false, status: 0, message: "The upload timed out. It may still be processing, so check the Documents list before uploading again.", data: null });
       });
 
       xhr.addEventListener("abort", () => {

@@ -473,7 +473,7 @@ function validateFile(file) {
 }
 
 function uploadErrorMessage(res) {
-  if (res.status === 0) return STRINGS.uploadNetworkError;
+  if (res.status === 0) return res.message || STRINGS.uploadNetworkError;
   if (res.status === 409) return STRINGS.uploadDuplicate;
   if (res.status === 403) return STRINGS.uploadForbidden;
   if (res.status === 423) return STRINGS.uploadPasswordProtected;
