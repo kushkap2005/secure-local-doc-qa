@@ -1,0 +1,14 @@
+=== BEFORE asking: 2026-11-30 17:49:43 ===
+Wi-Fi Power (en0): Off
+INTERNET: NOT REACHABLE
+=== AFTER the answer: 2026-11-30 17:51:03 ===
+Wi-Fi Power (en0): Off
+INTERNET: NOT REACHABLE
+--- app log, last 10 minutes ---
+2026-11-30T12:12:59.718583594Z INFO:     172.18.0.1:57702 - "POST /ask/stream HTTP/1.1" 200 OK
+2026-11-30T12:13:01.989188220Z 2026-11-30 12:13:01,988 INFO httpx: HTTP Request: POST http://host.docker.internal:11434/api/chat "HTTP/1.1 200 OK"
+2026-11-30T12:20:48.265246172Z 2026-11-30 12:20:48,264 INFO httpx: HTTP Request: POST http://host.docker.internal:11434/api/chat "HTTP/1.1 200 OK"
+2026-11-30T12:20:48.470279005Z INFO:     172.18.0.1:58488 - "POST /ask/stream HTTP/1.1" 200 OK
+2026-11-30T12:20:49.102496464Z 2026-11-30 12:20:49,101 INFO httpx: HTTP Request: POST http://host.docker.internal:11434/api/chat "HTTP/1.1 200 OK"
+
+Note: times in the app log lines are UTC; add 5:30 for IST. The question at 12:20:48 UTC (17:50:48 IST) sits between the BEFORE and AFTER checks, both with Wi-Fi Off and no internet. The two lines at 12:12-12:13 UTC are an earlier question, outside the offline window.
