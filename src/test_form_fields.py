@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import fitz  # PyMuPDF
 
-from form_fields import add_form_fields, field_line, find_pairs, page_field_lines
+from form_fields import add_form_fields, field_line, find_pairs, overview_line, page_field_lines
 
 PASSED = []
 
@@ -122,19 +122,19 @@ check("an error inside the helper returns the original text", add_form_fields(Br
 
 # 5. One line per field, with synonyms for labels the table knows.
 check("field_line: known label gets synonyms",
-      field_line("Name", "Alice") == "Name (candidate name, applicant name, who is the candidate): Alice")
+      field_line("Name", "Alice") == "What is the name? Name (candidate name, applicant name, who is the candidate, what is the name): Alice")
 check("field_line: apostrophes and case are ignored",
-      field_line("Candidate\u2019s Name:", "Alice").startswith("Candidate\u2019s Name (candidate name, applicant name"))
-check("field_line: unknown label stays plain", field_line("Hall", "B-12") == "Hall: B-12")
+      field_line("Candidate\u2019s Name:", "Alice").startswith("What is the candidate\u2019s name? Candidate\u2019s Name (candidate name, applicant name"))
+check("field_line: unknown label stays plain", field_line("Hall", "B-12") == "What is the hall? Hall: B-12")
 
 doc, page = make_form()
 lines = page_field_lines(page)
 check("page_field_lines: five lines for the form", len(lines) == 5)
-check("page_field_lines: Name line", "Name (candidate name, applicant name, who is the candidate): Alice Example" in lines)
+check("page_field_lines: Name line", "What is the name? Name (candidate name, applicant name, who is the candidate, what is the name): Alice Example" in lines)
 check("page_field_lines: Application Number line",
-      "Application Number (registration number, application ID): 12345678" in lines)
-check("page_field_lines: Date of Birth line", any(l.startswith("Date of Birth (DOB, born, birthday, when was the candidate born)") for l in lines))
-check("page_field_lines: label without a synonym stays plain", "Category: General" in lines)
+      "What is the application number? Application Number (registration number, application ID): 12345678" in lines)
+check("page_field_lines: Date of Birth line", any(l.startswith("What is the date of birth? Date of Birth (DOB, born, birthday, when was the candidate born)") for l in lines))
+check("page_field_lines: label without a synonym stays plain", "What is the category? Category: General" in lines)
 doc.close()
 
 for name, make in [("paragraphs", make_paragraphs), ("two columns", make_two_columns),
@@ -143,5 +143,35 @@ for name, make in [("paragraphs", make_paragraphs), ("two columns", make_two_col
     check(f"page_field_lines: {name} gives no lines", page_field_lines(page) == [])
     doc.close()
 check("page_field_lines: an error inside returns []", page_field_lines(Broken()) == [])
+
+# 6. The overview line (for broad questions).
+doc, page = make_form()
+with_title = page_field_lines(page, "Admit_Card")
+check("overview: one extra line when a title is given", len(with_title) == 6)
+check("overview: no title, no overview line", len(page_field_lines(page)) == 5)
+last = with_title[-1]
+check("overview: starts with the title and the broad words",
+      last.startswith("What are the details? All details of the Admit Card (summary, all fields"))
+check("overview: holds every field as plain 'Label: value'",
+      "Name: Alice Example" in last and "Application Number: 12345678" in last
+      and "Date of Birth: 01-02-2003" in last)
+doc.close()
+long_pairs = [(f"Field {i}", "x" * 100) for i in range(40)]
+long_line = overview_line("Big Form", long_pairs)
+check("overview: a very long form is cut between fields, not inside one",
+      len(long_line) < 1700 and long_line.endswith("x" * 100))
+check("overview: empty title falls back to 'Form'", overview_line("", [("A", "1")]).startswith("What are the details? All details of the Form ("))
+for name, make in [("paragraphs", make_paragraphs), ("slide", make_slide)]:
+    doc, page = make()
+    check(f"overview: {name} still gives no lines", page_field_lines(page, "Some File") == [])
+    doc.close()
+
+# 7. Labels from a real admit card get the words people ask with.
+check("label with slash and spaces is matched in the table",
+      "when should I report" in field_line("Reporting/ Entry time at Centre", "08:00 AM"))
+check("Test Times and Session carries 'shift'",
+      "shift" in field_line("Test Times and Session", "09:00 AM - 12:00 PM"))
+check("the question prefix is added to every field",
+      all(field_line(l, "x").startswith("What is the ") for l in ["Name", "PwD", "Anything Else"]))
 
 print(f"\nALL PASSED ({len(PASSED)} checks)")

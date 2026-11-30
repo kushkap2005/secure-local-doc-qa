@@ -50,7 +50,7 @@ def extract_pages(pdf_path: str, password: Optional[str] = None, enrich: bool = 
         if enricher:
             text = enricher.enrich(page, text)
         if form_lines is not None:
-            form_lines[i + 1] = page_field_lines(page)
+            form_lines[i + 1] = page_field_lines(page, Path(pdf_path).stem)
         pages.append((i + 1, text))
     doc.close()
     return pages
@@ -116,7 +116,7 @@ def ingest_pdf(pdf_path, chunk_size: int = 800, overlap: int = 150, password: Op
 
 
 def _form_chunks(form_lines: dict, filename: str) -> List[Chunk]:
-    """One small chunk per form field (see form_fields.py). Ids end in _f<n> so they never clash with _c<n>."""
+    """One small chunk per form field, plus one overview chunk (see form_fields.py). Ids end in _f<n> so they never clash with _c<n>."""
     chunks = []
     for page_num, lines in form_lines.items():
         for n, line in enumerate(lines):

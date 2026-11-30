@@ -17,8 +17,8 @@ edge, with another piece of text to its right on the same line, is read as
 "label: value". If a page has at least MIN_PAIRS of these it is treated as a
 form.
 
-Each pair then becomes its OWN small chunk, written as "Name (candidate,
-applicant): Alice". Two reasons, both measured with the app's reranker:
+Each pair then becomes its OWN small chunk, written as "What is the name? Name
+(candidate name, applicant name, ...): Alice". Two reasons, both measured with the app's reranker:
   1. A short chunk scores far higher than one big chunk holding twelve fields.
   2. The reranker matches words, not meaning. A question says "candidate" but the
      form says "Name", so a few synonyms (the SYNONYMS table below) are written
@@ -26,10 +26,13 @@ applicant): Alice". Two reasons, both measured with the app's reranker:
      text, never the answer rules, and a question about something else still
      scores far below the refusal gate.
 
+One more line holds ALL the fields together (overview_line), so broad questions
+such as "what are the details?" or "summarize the admit card" can be answered.
+
 A normal page (paragraphs, slides, two columns) has no such pairs, so nothing
 extra is created for it.
 
-Used from ingest.py:   form_lines[page_number] = page_field_lines(page)
+Used from ingest.py:   form_lines[page_number] = page_field_lines(page, file_name)
 """
 
 import re
@@ -129,7 +132,7 @@ def add_form_fields(page, text: str) -> str:
 # Keys are labels in lower case with punctuation removed (see _key). Edit freely.
 # Wordings chosen by measuring them with the app's reranker (eval/form_check.py): the label's
 # own words plus the phrases people really ask with. Keep them short and about that one field.
-NAME_WORDS = ["candidate name", "applicant name", "who is the candidate"]
+NAME_WORDS = ["candidate name", "applicant name", "who is the candidate", "what is the name"]
 BIRTH_WORDS = ["born", "birthday", "when was the candidate born"]
 
 SYNONYMS = {
@@ -177,6 +180,13 @@ SYNONYMS = {
     "contact number": ["phone number", "mobile number"],
     "address": ["residence", "location"],
     "nationality": ["country", "citizen"],
+    # labels seen on a real admit card
+    "emergency contact": ["emergency number", "emergency phone", "who to contact in an emergency"],
+    "pwd": ["person with disability", "disability category"],
+    "date and day of test": ["exam date", "when is the exam", "test date"],
+    "test times and session": ["shift", "session", "timing", "exam time", "what is the shift"],
+    "reporting entry time at centre": ["reporting time", "when should I report"],
+    "gate closing time of centre": ["gate closing time", "when does the gate close"],
 }
 
 
@@ -187,21 +197,46 @@ def _key(label: str) -> str:
 
 
 def field_line(label: str, value: str) -> str:
-    """One field as one line, with its synonyms in brackets when the table knows the label.
+    """One field as one line: the question form of the label first, then the field.
 
-    Name, 'Alice'      ->  Name (candidate, applicant): Alice
-    Hall, 'B-12'       ->  Hall: B-12                 (label not in the table)
+    Name, 'Alice'  ->  What is the name? Name (candidate name, ..., what is the name): Alice
+    Hall, 'B-12'   ->  What is the hall? Hall: B-12            (label not in the table)
+
+    The question comes first because the reranker scores a passage far higher when it
+    opens with the words of the question. The brackets add the words people use for
+    labels the table knows. Both were measured with the app's reranker.
     """
     label = label.rstrip(": ")
+    ask = f"What is the {label.lower()}? "
     extra = SYNONYMS.get(_key(label))
     if extra:
-        return f"{label} ({', '.join(extra)}): {value}"
-    return f"{label}: {value}"
+        return f"{ask}{label} ({', '.join(extra)}): {value}"
+    return f"{ask}{label}: {value}"
 
 
-def page_field_lines(page) -> List[str]:
+OVERVIEW_WORDS = ["summary", "all fields", "test day details", "candidate details"]
+MAX_OVERVIEW_CHARS = 1500   # keep the overview a small chunk even for a long form
+
+
+def overview_line(title: str, pairs: List[Tuple[str, str]]) -> str:
+    """One line holding every field of the page, for broad questions.
+
+    'what are the details?' or 'summarize the card' name no single field, so the
+    one-field chunks cannot match them. This line can. The title is the file name,
+    so 'summarize the admit card' finds 'All details of the Admit Card (...)'.
+    """
+    title = re.sub(r"[_\-]+", " ", title).strip() or "Form"
+    body = "; ".join(f"{label}: {value}" for label, value in pairs)
+    if len(body) > MAX_OVERVIEW_CHARS:
+        body = body[:MAX_OVERVIEW_CHARS].rsplit(";", 1)[0]   # cut between fields, not inside one
+    # Opens with the question's own words: the reranker scores that far higher (measured).
+    return f"What are the details? All details of the {title} ({', '.join(OVERVIEW_WORDS)}): {body}"
+
+
+def page_field_lines(page, title: str = "") -> List[str]:
     """The field lines for one page, or [] when the page is not a form.
 
+    With a title (the file name) the overview line is added as the last line.
     Never lets a problem in this helper stop an upload: on any error it returns [].
     """
     try:
@@ -210,4 +245,7 @@ def page_field_lines(page) -> List[str]:
         return []
     if len(pairs) < MIN_PAIRS:
         return []
-    return [field_line(label, value) for label, value in pairs]
+    lines = [field_line(label, value) for label, value in pairs]
+    if title:
+        lines.append(overview_line(title, pairs))
+    return lines
