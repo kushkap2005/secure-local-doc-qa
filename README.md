@@ -11,7 +11,6 @@
   <img alt="Offline" src="https://img.shields.io/badge/Works-offline-2EA043">
   <img alt="AES-256-GCM" src="https://img.shields.io/badge/Encryption-AES--256--GCM-8957E5">
   <br/>
-  <img alt="Last commit" src="https://img.shields.io/github/last-commit/kushkap2005/secure-local-doc-qa?color=6f8cff">
   <img alt="Commits" src="https://img.shields.io/github/commit-activity/t/kushkap2005/secure-local-doc-qa?label=commits&color=a66bff">
   <img alt="Top language" src="https://img.shields.io/github/languages/top/kushkap2005/secure-local-doc-qa?color=3776AB">
   <img alt="Repo size" src="https://img.shields.io/github/repo-size/kushkap2005/secure-local-doc-qa?color=2EA043">
