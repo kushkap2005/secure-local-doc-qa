@@ -1,52 +1,116 @@
-# Secure Local Document Q&A Engine
+<h1 align="center">Secure Local Document Q&amp;A Engine</h1>
 
-Ask questions about your own documents and get answers that cite the source file and page. Everything runs on your own computer: after setup it works with the internet switched off, document text is encrypted at rest, and three roles (Guest, Staff, Admin) control who can see which documents.
+<p align="center">
+  Ask questions about your own documents and get answers that cite the source file and page.<br/>
+  Everything runs on your own computer.
+</p>
 
-## What it does
+<p align="center">
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white">
+  <img alt="Ollama" src="https://img.shields.io/badge/Ollama-local%20LLM-000000?logo=ollama&logoColor=white">
+  <img alt="ChromaDB" src="https://img.shields.io/badge/ChromaDB-vector%20store-FF6F00">
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white">
+  <img alt="Offline" src="https://img.shields.io/badge/Works-offline-2EA043">
+  <img alt="AES-256-GCM" src="https://img.shields.io/badge/Encryption-AES--256--GCM-8957E5">
+</p>
 
-- **Upload and ask.** PDF, Word, Excel, PowerPoint, HTML, CSV, TXT and Markdown files, up to 100 MB each. Answers stream in and cite their sources, for example `[Source 1: report.pdf, page 4]`. PDF pages can be previewed next to the answer.
-- **Says when it doesn't know.** If the documents don't contain the answer, it replies "I couldn't find this in the provided documents." instead of guessing.
-- **Reads more than typed text.** Scanned pages go through OCR (Tesseract), and pages with diagrams are described by a local vision model, so their content can be searched too.
-- **Handles form-style PDFs.** Admit cards and application forms are split into label/value fields, so questions like "what is the roll number?" or "what are the details?" find the right value.
-- **Role-based access.** Each upload is given a lowest role that may see it (Guest, Staff or Admin). Search only ever looks at documents the user's role allows. Only the uploader or an Admin can delete a document.
-- **Accounts.** Login with lockout after repeated failed attempts, password reset, saved chat history, an admin dashboard and an audit log.
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#security">Security</a> ·
+  <a href="#benchmark-qwen-25-7b-vs-llama-31-8b">Benchmark</a> ·
+  <a href="#run-with-docker">Setup</a> ·
+  <a href="#limitations-and-next-steps">Limitations</a>
+</p>
 
-## How a question is answered
+<p align="center">
+  <img src="docs/screenshot.png" alt="The app answering a question with page citations" width="900">
+</p>
+
+> [!NOTE]
+> After setup, the app works with the internet switched off. This is tested and recorded in [`docs/offline_proof.txt`](docs/offline_proof.txt).
+
+## Features
+
+| | |
+|---|---|
+| **Upload and ask** | PDF, Word, Excel, PowerPoint, HTML, CSV, TXT and Markdown, up to 100 MB each. Answers stream in and cite their sources, for example `[Source 1: report.pdf, page 4]`. |
+| **Says when it doesn't know** | If the documents don't contain the answer, it replies "I couldn't find this in the provided documents." instead of guessing. |
+| **Reads scans and diagrams** | Scanned pages go through OCR (Tesseract). Pages with diagrams are described by a local vision model, so their content can be searched. |
+| **Understands forms** | Admit cards and application forms are split into label/value fields, so "what is the roll number?" or "what are the details?" find the right value. |
+| **Role-based access** | Each upload gets a lowest role that may see it (Guest, Staff or Admin). Search only looks at documents the user's role allows. Only the uploader or an Admin can delete a document. |
+| **Accounts and admin** | Login with lockout after repeated failed attempts, password reset, saved chat history, an admin dashboard and an audit log. |
+
+## How it works
+
+### Answering a question
 
 ```mermaid
 flowchart LR
-    Q[Question] --> R[Hybrid search<br/>vectors + BM25, merged with RRF<br/>only documents the role allows]
+    Q([Question]) --> R[Hybrid search<br/>vectors + BM25, merged with RRF<br/>only documents the role allows]
     R --> X[Cross-encoder rerank]
     X --> G{Refusal gate}
-    G -- not relevant enough --> N[I couldn't find this]
-    G -- relevant --> C[Top chunks as context]
+    G -- not relevant enough --> N([I couldn't find this])
+    G -- relevant --> C[Top passages as context]
     C --> L[Local LLM via Ollama]
-    L --> A[Answer with citations]
+    L --> A([Answer with citations])
+
+    classDef io fill:#1f6feb,stroke:#1f6feb,color:#ffffff
+    classDef step fill:#30363d,stroke:#8b949e,color:#ffffff
+    classDef gate fill:#9e6a03,stroke:#d29922,color:#ffffff
+    classDef stop fill:#da3633,stroke:#da3633,color:#ffffff
+    classDef good fill:#238636,stroke:#238636,color:#ffffff
+    class Q io
+    class R,X,C,L step
+    class G gate
+    class N stop
+    class A good
 ```
 
-1. **Hybrid search.** The question is matched two ways: by meaning (embeddings from `all-MiniLM-L6-v2`, cosine similarity) and by keywords (BM25). The two ranked lists are merged with Reciprocal Rank Fusion. Only documents the user's role may see are searched.
+1. **Hybrid search.** The question is matched by meaning (embeddings from `all-MiniLM-L6-v2`, cosine similarity) and by keywords (BM25). The two ranked lists are merged with Reciprocal Rank Fusion. Only documents the user's role may see are searched.
 2. **Rerank.** A cross-encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`) reads the question and each candidate passage together and scores how well they match.
 3. **Refusal gate.** The app answers only if the best cosine similarity is at least 0.6 or the best rerank score is at least -2.0. Otherwise it refuses without calling the language model. The thresholds were tuned on the evaluation set (`eval/threshold_sweep.py`, `eval/threshold_analysis.py`).
-4. **Answer.** Up to five passages that pass a minimum rerank score are given to `qwen2.5:7b-instruct` (through Ollama), which is told to answer only from them and cite them.
+4. **Answer.** Up to five passages that pass a minimum rerank score go to `qwen2.5:7b-instruct` through Ollama, which is told to answer only from them and cite them.
+
+### Uploading a document
+
+```mermaid
+flowchart LR
+    U([File]) --> H[SHA-256 of content<br/>reject exact duplicates]
+    H --> E[Extract text<br/>typed text, OCR for scans,<br/>vision model for diagrams,<br/>form fields]
+    E --> K[Split into chunks<br/>and embed]
+    K --> S[(Encrypted ChromaDB<br/>+ role for each document)]
+
+    classDef io fill:#1f6feb,stroke:#1f6feb,color:#ffffff
+    classDef step fill:#30363d,stroke:#8b949e,color:#ffffff
+    classDef store fill:#8957e5,stroke:#8957e5,color:#ffffff
+    class U io
+    class H,E,K step
+    class S store
+```
 
 ## Security
 
-- **Encryption at rest (AES-256-GCM).** Document text in the vector store, the stored copies of uploaded PDFs and the cached OCR/diagram text are encrypted. The key comes from `RAG_PASSPHRASE`, which is supplied as an environment variable (or via `RAG_PASSPHRASE_FILE`) and is never written to disk by the app. On macOS, `start.sh` can read it from the login Keychain so it doesn't have to be typed at every start. Encrypted data that has been edited fails to decrypt instead of being read.
+- **Encryption at rest (AES-256-GCM).** Document text in the vector store, the stored copies of uploaded PDFs and the cached OCR/diagram text are encrypted. The key comes from `RAG_PASSPHRASE`, supplied as an environment variable (or via `RAG_PASSPHRASE_FILE`) and never written to disk by the app. Encrypted data that has been edited fails to decrypt instead of being read.
 - **Login tokens** are signed with `DOCRAG_SECRET_KEY`, kept in a `.env` file that is never committed.
 - **Delete means delete.** Deleting a document removes its chunks, its access setting, its stored PDF and its cached page text.
 - **Duplicate detection.** A document's id is the SHA-256 hash of its content, so the same file can't be uploaded twice.
 - **Prompt-injection screening.** Text such as "ignore previous instructions" is detected by `prompt_guard.py`.
-- **Docker hardening.** The container runs as a normal user (not root), the port is reachable only from `127.0.0.1`, telemetry is switched off, and the search models are downloaded at build time so the running app never needs the internet.
+- **Docker hardening.** The container runs as a normal user (not root), the port is reachable only from `127.0.0.1`, telemetry is switched off, and the search models are downloaded at build time, so the running app never needs the internet.
+
+> [!IMPORTANT]
+> There is no way to recover a lost passphrase. Without it, the encrypted documents can't be read.
 
 ## Proof that it works offline
 
-`docs/offline_proof.txt` records a timed test with Wi-Fi switched off:
+[`docs/offline_proof.txt`](docs/offline_proof.txt) records a timed test with Wi-Fi switched off:
 
 | Time (IST) | Check |
 |---|---|
-| 17:49:43 | Wi-Fi power off, internet not reachable |
-| 17:50:48 | Question answered: the app log shows the request and the call to Ollama on the same machine |
-| 17:51:03 | Wi-Fi still off, internet still not reachable |
+| 17:49:43 | 🔴 Wi-Fi power off, internet not reachable |
+| 17:50:48 | 🟢 Question answered: the app log shows the request and the call to Ollama on the same machine |
+| 17:51:03 | 🔴 Wi-Fi still off, internet still not reachable |
 
 The same test confirmed that a request from inside the container to an outside website fails with a name-resolution error.
 
@@ -54,16 +118,17 @@ The same test confirmed that a request from inside the container to an outside w
 
 The answering model can be swapped with the `RAG_MODEL` environment variable. Both models were scored with [RAGAS](https://docs.ragas.io) on the same 27 questions from the evaluation set (`eval/questions.csv`). Everything else was identical: same documents, same search and rerank, same judge model. Three of the 30 sampled questions were stopped by the refusal gate before reaching either model.
 
-| Metric (max 1.0) | Qwen 2.5 7B | Llama 3.1 8B |
-|---|---|---|
-| Faithfulness | **0.900** | 0.890 |
-| Answer relevancy | **0.737** | 0.703 |
-| Context precision | 0.929 | 0.948 |
-| Context recall | 0.981 | 0.981 |
+| Metric (max 1.0) | Qwen 2.5 7B | Llama 3.1 8B | Depends on |
+|---|:---:|:---:|---|
+| Faithfulness | **0.900** | 0.890 | Answering model |
+| Answer relevancy | **0.737** | 0.703 | Answering model |
+| Context precision | 0.929 | 0.948 | Search (identical in both runs) |
+| Context recall | 0.981 | 0.981 | Search (identical in both runs) |
 
-**Reading the results.** Faithfulness and answer relevancy depend on the answering model, and Qwen is slightly ahead on both. Context precision and recall measure the search step, which was identical in both runs. Recall matches exactly, but precision differs by 0.019, which shows the size of the judge's run-to-run noise. Qwen's lead is about that size, so the fair conclusion is that the two models perform about the same, with Qwen marginally better. Qwen stayed the default because it is at least as good and smaller.
+**Reading the results.** Qwen is slightly ahead on both metrics that depend on the answering model. The two search metrics should match, because search was identical. Recall does, but precision differs by 0.019, which shows the size of the judge's run-to-run noise. Qwen's lead is about that size, so the fair conclusion is that the two models perform about the same, with Qwen marginally better. Qwen stayed the default because it is at least as good and smaller.
 
-**Caveat.** The judge was also Qwen 2.5 7B, which may slightly favour Qwen's own answers. Per-question scores are in `eval/ragas_qwen.csv` and `eval/ragas_llama.csv`, and the printed summaries in `eval/bench_qwen.txt` and `eval/bench_llama.txt`.
+> [!NOTE]
+> The judge was also Qwen 2.5 7B, which may slightly favour Qwen's own answers. Per-question scores are in `eval/ragas_qwen.csv` and `eval/ragas_llama.csv`, and the printed summaries in `eval/bench_qwen.txt` and `eval/bench_llama.txt`.
 
 ## Requirements
 
@@ -74,7 +139,7 @@ The answering model can be swapped with the `RAG_MODEL` environment variable. Bo
   ollama pull qwen2.5vl:7b          # describes diagram pages
   ```
 - Docker Desktop (for the Docker setup), or Python 3.12 and Tesseract (for the native setup)
-- Internet is needed only for setup: installing libraries and downloading models
+- Internet only for setup: installing libraries and downloading models
 
 ## Run with Docker
 
@@ -85,7 +150,7 @@ The answering model can be swapped with the `RAG_MODEL` environment variable. Bo
    ```
    Paste the printed value after `DOCRAG_SECRET_KEY=` in `.env`.
 
-2. **Build and start** with the start script. The first build downloads libraries and needs internet.
+2. **Build and start.** The first build downloads libraries and needs internet.
    ```bash
    ./start.sh --build
    ```
@@ -107,22 +172,29 @@ The answering model can be swapped with the `RAG_MODEL` environment variable. Bo
 
 Documents, accounts and the vector store live in the Docker volume `ragdata`, so they survive restarts.
 
-**Optional: skip typing the passphrase (macOS).** Save it once in your login Keychain, and `start.sh` reads it from there instead of asking:
-```bash
-security add-generic-password -a "$USER" -s docrag-passphrase -w
-```
-The command prompts for the passphrase, so it never appears on screen or in your shell history. The Keychain is encrypted with your Mac login password. The trade-off is that anyone logged into your Mac account can start the app. To go back to typing it, delete the entry with `security delete-generic-password -a "$USER" -s docrag-passphrase`.
+> [!TIP]
+> **Skip typing the passphrase (macOS).** Save it once in your login Keychain, and `start.sh` reads it from there instead of asking:
+> ```bash
+> security add-generic-password -a "$USER" -s docrag-passphrase -w
+> ```
+> The command prompts for the passphrase, so it never appears on screen or in your shell history. The Keychain is encrypted with your Mac login password. The trade-off is that anyone logged into your Mac account can start the app. To go back to typing it: `security delete-generic-password -a "$USER" -s docrag-passphrase`.
+>
+> To run from any folder, add an alias such as `alias docrag='/path/to/repo/start.sh'` to `~/.zshrc`.
 
-To run from any folder, add an alias such as `alias docrag='/path/to/repo/start.sh'` to `~/.zshrc`.
+<details>
+<summary><b>Without the start script</b> (Linux, or by hand)</summary>
 
-**Without the script**, start Ollama yourself, then:
+`start.sh` is written for macOS. Elsewhere, start Ollama yourself, then:
+
 ```bash
 export RAG_PASSPHRASE='your passphrase'
 docker compose up --build
 ```
-`start.sh` is written for macOS. On Linux, use these manual commands.
 
-## Run without Docker
+</details>
+
+<details>
+<summary><b>Run without Docker</b></summary>
 
 ```bash
 brew install tesseract                # OCR (Linux: apt install tesseract-ocr)
@@ -150,20 +222,26 @@ uvicorn api:app --app-dir src --host 127.0.0.1 --port 8000
 
 Then open http://localhost:8000.
 
-## Tests and evaluation
+</details>
+
+<details>
+<summary><b>Tests and evaluation</b></summary>
 
 | Command | What it checks |
 |---|---|
 | `python src/test_crypto_store.py` | Encryption at rest (`crypto_store.py`) |
 | `python src/test_form_fields.py` | Form label/value detection (35 checks) |
-| `python eval/form_check.py` | End to end on a made-up admit card: single-field questions, overview questions and unrelated questions that must be refused |
+| `python eval/form_check.py` | End to end on a made-up admit card: single-field questions, overview questions, and unrelated questions that must be refused |
 | `python eval/ragas_eval.py --out results.csv` | RAGAS scores for the current answering model |
 | `RAG_MODEL=llama3.1:8b python eval/ragas_eval.py --out results.csv` | The same, with a different model |
 | `python eval/retrieval_eval.py` | Retrieval quality on the evaluation set |
 
 The evaluation scripts need `RAG_PASSPHRASE` set, because they read the encrypted store.
 
-## Project layout
+</details>
+
+<details>
+<summary><b>Project layout</b></summary>
 
 ```
 src/
@@ -181,24 +259,24 @@ src/
   prompt_guard.py    Prompt-injection screening
 frontend/            HTML, CSS and JavaScript for the web app (pdf.js for previews)
 eval/                Evaluation set, benchmark results and diagnostic scripts
-docs/                Offline proof
+docs/                Offline proof and screenshot
 start.sh             Starts and stops the app in Docker with one command
 ```
 
-## Known limitations
+</details>
 
-- **Slow first upload of diagram-heavy PDFs.** Each diagram or scanned page that OCR can't read takes about 10-25 seconds with the local vision model. A 22-page textbook chapter with 16 such pages took about 5 minutes. Text-only PDFs take seconds. Deleting a document also deletes its cached page text, so uploading it again repeats the work.
-- **One upload is processed at a time**, so a small file waits behind a large one.
-- **Every question is answered on its own.** Follow-ups like "what about the second one?" don't use the previous turn.
-- **Broad questions** such as "what is this document about?" often aren't answered, because no single passage matches them well enough to pass the refusal gate.
-- **Form detection** assumes the label is on the left and the value on its right. Labels above values, multi-column tables and forms that are only scanned images aren't detected as forms. The synonym list for common labels is written by hand.
-- **Tables** are read as flat text, so row and column structure is lost.
-- **Page preview** is available for PDFs only. Originals of other file types are not stored.
-- **Not everything is encrypted.** The embedding vectors and the audit log are stored unencrypted.
-- **A lost passphrase can't be recovered**, and the encrypted data is then unreadable.
-- **The passphrase is visible** to anyone who can run `docker inspect` on the machine. Docker secrets via `RAG_PASSPHRASE_FILE` avoid this.
-- **CORS allows all origins.** The port is bound to localhost, so the risk is low, but it could be restricted.
+## Limitations and next steps
+
+| Limitation | Why | Possible next step |
+|---|---|---|
+| **Slow first upload of diagram-heavy PDFs.** A 22-page textbook chapter with 16 diagram pages took about 5 minutes; text PDFs take seconds. | The local vision model needs about 10-25 s per diagram page. Deleting a document also deletes its cached page text (on purpose), so a re-upload repeats the work. | Index the typed text first so the document is searchable at once, and describe diagrams in the background. |
+| **One upload is processed at a time.** | A lock keeps the store consistent while a document is written. | Hold the lock only for the duplicate check and the final write, and read files in parallel. |
+| **No follow-up questions.** "What about the second one?" isn't understood. | Every question is answered on its own. | Rewrite the question using the previous turn before searching. |
+| **Broad questions** like "what is this document about?" are often refused. | No single passage matches them well enough to pass the refusal gate. | Store a short summary passage for each document at upload. |
+| **Forms and tables.** Forms are detected only when the label is left of the value; tables are read as flat text. | Form detection uses a simple layout rule and a hand-written synonym list. | Support labels above values, and keep tables as rows and columns. |
+| **Page preview for PDFs only.** | Originals of other file types aren't stored. | Show the stored source passage for other file types. |
+| **Not everything is protected.** The embedding vectors and the audit log are unencrypted, the passphrase is visible to `docker inspect`, and CORS allows all origins. | ChromaDB needs plain vectors to search. The port is bound to localhost, which limits the CORS risk. | Use an encrypted disk volume, Docker secrets via `RAG_PASSPHRASE_FILE`, and restrict CORS to the app's own address. |
 
 ## Tech stack
 
-Python 3.12, FastAPI, LangChain, ChromaDB, sentence-transformers, Ollama (Qwen 2.5 7B Instruct, Qwen 2.5 VL 7B), PyMuPDF, Tesseract, RAGAS, Docker, and plain HTML/CSS/JavaScript with pdf.js.
+Python 3.12 · FastAPI · LangChain · ChromaDB · sentence-transformers · Ollama (Qwen 2.5 7B Instruct, Qwen 2.5 VL 7B) · PyMuPDF · Tesseract · RAGAS · Docker · HTML/CSS/JavaScript with pdf.js
