@@ -44,6 +44,23 @@ Many organisations can't paste confidential documents, such as contracts, HR fil
 | **Role-based access** | Each upload gets a lowest role that may see it (Guest, Staff or Admin). Search only looks at documents the user's role allows. Only the uploader or an Admin can delete a document. |
 | **Accounts and admin** | Login with lockout after repeated failed attempts, password reset, saved chat history, an admin dashboard and an audit log. |
 
+## Roles and permissions
+
+Roles are ordered **Guest < Staff < Admin**, and each role can do everything the roles below it can. Every route checks the minimum role it needs.
+
+| Action | Guest | Staff | Admin |
+|---|:---:|:---:|:---:|
+| Ask questions | ✅ | ✅ | ✅ |
+| Documents searched | Marked Guest | Marked Guest or Staff | All |
+| Upload documents | — | ✅ as Guest or Staff | ✅ at any level |
+| Delete documents | — | Own uploads | Any |
+| Change who can see a document | — | — | ✅ |
+| Create users and change roles | — | — | ✅ |
+| Dashboard, audit log, password-reset requests | — | — | ✅ |
+| Clear the whole document store | — | — | ✅ |
+
+New uploads are visible to Staff and Admin unless the uploader chooses otherwise. Nobody can mark a document above their own role.
+
 ## How it works
 
 ### Answering a question
