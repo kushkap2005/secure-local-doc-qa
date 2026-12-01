@@ -19,6 +19,7 @@
   <a href="docs/screenshot.png">Screenshot</a> ·
   <a href="#features">Features</a> ·
   <a href="#how-it-works">How it works</a> ·
+  <a href="#design-decisions">Design decisions</a> ·
   <a href="#security">Security</a> ·
   <a href="#benchmark-qwen-25-7b-vs-llama-31-8b">Benchmark</a> ·
   <a href="#run-with-docker">Setup</a> ·
@@ -27,6 +28,10 @@
 
 > [!NOTE]
 > After setup, the app works with the internet switched off. This is tested and recorded in [`docs/offline_proof.txt`](docs/offline_proof.txt).
+
+## Why this project
+
+Many organisations can't paste confidential documents, such as contracts, HR files or internal reports, into cloud AI tools, because the text would leave their control. This project answers questions over such documents entirely on the user's own machine: the language model runs locally through Ollama, document text is encrypted at rest, and each user only searches the documents their role allows. An evaluation set measures how well it answers and how reliably it refuses when the documents don't contain the answer.
 
 ## Features
 
@@ -86,6 +91,20 @@ flowchart LR
     class H,E,K step
     class S store
 ```
+
+## Design decisions
+
+| Decision | Instead of | Why |
+|---|---|---|
+| **Hybrid search** (vectors + BM25, merged with RRF) | Vector search only | Embeddings can miss exact terms such as names, codes and numbers; BM25 catches them. RRF merges the two rankings by position, so their different score scales don't need to be balanced. |
+| **Cross-encoder rerank** | Using the search order directly | A cross-encoder reads the question and the passage together, so it judges relevance better than comparing two separate embeddings. It only runs on the few candidates from search, so it stays fast. |
+| **Refusal gate before the model** | Always letting the model answer | Given weak context, a model tends to guess. Refusing when no passage is relevant enough avoids made-up answers and skips an unnecessary model call. |
+| **Local model through Ollama** | A cloud model API | Documents never leave the machine, it works offline, and there is no cost per question. The trade-off is that a 7B model is weaker and slower than large cloud models. |
+| **Role filter inside search** | Filtering answers afterwards | Documents a user may not see are never retrieved, so they can't leak into an answer. |
+| **Document id = SHA-256 of the content** | File name or a random id | The same file uploaded twice is caught even under a different name, and ids never change. |
+| **AES-256-GCM with the key from a passphrase in the environment** | Plain storage, or a key file next to the data | GCM encrypts and detects tampering in one step. Keeping the key out of the data folder means a copied disk or backup can't be read. |
+| **OCR and diagram descriptions at upload, cached** | Doing them at question time | The slow work happens once per document instead of on every question. |
+| **Docker, with Ollama on the host** | Ollama inside the container | The large models stay out of the image, and Ollama can use the Mac's GPU, which containers on macOS can't. |
 
 ## Security
 
