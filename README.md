@@ -1,8 +1,5 @@
-<h1 align="center">Secure Local Document Q&amp;A Engine</h1>
-
 <p align="center">
-  Ask questions about your own documents and get answers that cite the source file and page.<br/>
-  Everything runs on your own computer.
+  <img src="docs/banner.png" alt="Secure Local Document Q&amp;A Engine: private question answering over your own documents, fully on your machine" width="100%">
 </p>
 
 <p align="center">
@@ -13,6 +10,11 @@
   <img alt="Docker" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white">
   <img alt="Offline" src="https://img.shields.io/badge/Works-offline-2EA043">
   <img alt="AES-256-GCM" src="https://img.shields.io/badge/Encryption-AES--256--GCM-8957E5">
+  <br/>
+  <img alt="Last commit" src="https://img.shields.io/github/last-commit/kushkap2005/secure-local-doc-qa?color=6f8cff">
+  <img alt="Commits" src="https://img.shields.io/github/commit-activity/t/kushkap2005/secure-local-doc-qa?label=commits&color=a66bff">
+  <img alt="Top language" src="https://img.shields.io/github/languages/top/kushkap2005/secure-local-doc-qa?color=3776AB">
+  <img alt="Repo size" src="https://img.shields.io/github/repo-size/kushkap2005/secure-local-doc-qa?color=2EA043">
 </p>
 
 <p align="center">
@@ -150,6 +152,13 @@ The same test confirmed that a request from inside the container to an outside w
 ## Benchmark: Qwen 2.5 7B vs Llama 3.1 8B
 
 The answering model can be swapped with the `RAG_MODEL` environment variable. Both models were scored with [RAGAS](https://docs.ragas.io) on the same 27 questions from the evaluation set (`eval/questions.csv`). Everything else was identical: same documents, same search and rerank, same judge model. Three of the 30 sampled questions were stopped by the refusal gate before reaching either model.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/benchmark-dark.png">
+    <img src="docs/benchmark-light.png" alt="Bar chart of RAGAS scores. Faithfulness: Qwen 0.900, Llama 0.890. Answer relevancy: Qwen 0.737, Llama 0.703. Context precision: Qwen 0.929, Llama 0.948. Context recall: both 0.981." width="820">
+  </picture>
+</p>
 
 | Metric (max 1.0) | Qwen 2.5 7B | Llama 3.1 8B | Depends on |
 |---|:---:|:---:|---|
@@ -299,7 +308,7 @@ src/
   prompt_guard.py    Prompt-injection screening
 frontend/            HTML, CSS and JavaScript for the web app (pdf.js for previews)
 eval/                Evaluation set, benchmark results and diagnostic scripts
-docs/                Offline proof and screenshot
+docs/                Offline proof, screenshot and README images
 start.sh             Starts and stops the app in Docker with one command
 ```
 
@@ -318,5 +327,9 @@ start.sh             Starts and stops the app in Docker with one command
 | **Not everything is protected.** The embedding vectors and the audit log are unencrypted, the passphrase is visible to `docker inspect`, and CORS allows all origins. | ChromaDB needs plain vectors to search. The port is bound to localhost, which limits the CORS risk. | Use an encrypted disk volume, Docker secrets via `RAG_PASSPHRASE_FILE`, and restrict CORS to the app's own address. |
 
 ## Tech stack
+
+<p align="center">
+  <img src="https://skillicons.dev/icons?i=python,fastapi,pytorch,docker,js,html,css&theme=dark" alt="Python, FastAPI, PyTorch, Docker, JavaScript, HTML, CSS">
+</p>
 
 Python 3.12 · FastAPI · LangChain · ChromaDB · sentence-transformers · Ollama (Qwen 2.5 7B Instruct, Qwen 2.5 VL 7B) · PyMuPDF · Tesseract · RAGAS · Docker · HTML/CSS/JavaScript with pdf.js
