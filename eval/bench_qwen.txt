@@ -1,0 +1,54 @@
+/Users/kushagra/Desktop/mac/doc_rag_latest/eval/ragas_eval.py:27: DeprecationWarning: Importing Faithfulness from 'ragas.metrics' is deprecated and will be removed in v1.0. Please use 'ragas.metrics.collections' instead. Example: from ragas.metrics.collections import Faithfulness
+  from ragas.metrics import (                                  # noqa: E402
+/Users/kushagra/Desktop/mac/doc_rag_latest/eval/ragas_eval.py:27: DeprecationWarning: Importing LLMContextPrecisionWithReference from 'ragas.metrics' is deprecated and will be removed in v1.0. Please use 'ragas.metrics.collections' instead. Example: from ragas.metrics.collections import ContextPrecisionWithReference
+  from ragas.metrics import (                                  # noqa: E402
+/Users/kushagra/Desktop/mac/doc_rag_latest/eval/ragas_eval.py:27: DeprecationWarning: Importing LLMContextRecall from 'ragas.metrics' is deprecated and will be removed in v1.0. Please use 'ragas.metrics.collections' instead. Example: from ragas.metrics.collections import ContextRecall
+  from ragas.metrics import (                                  # noqa: E402
+/Users/kushagra/Desktop/mac/doc_rag_latest/eval/ragas_eval.py:27: DeprecationWarning: Importing ResponseRelevancy from 'ragas.metrics' is deprecated and will be removed in v1.0. Please use 'ragas.metrics.collections' instead. Example: from ragas.metrics.collections import AnswerRelevancy
+  from ragas.metrics import (                                  # noqa: E402
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|██████████| 103/103 [00:00<00:00, 12585.60it/s]
+Loading weights:   0%|          | 0/105 [00:00<?, ?it/s]Loading weights: 100%|██████████| 105/105 [00:00<00:00, 11424.17it/s]
+/Users/kushagra/Desktop/mac/doc_rag_latest/eval/ragas_eval.py:99: DeprecationWarning: LangchainLLMWrapper is deprecated and will be removed in a future version. Use llm_factory instead: from openai import OpenAI; from ragas.llms import llm_factory; llm = llm_factory('gpt-4o-mini', client=OpenAI(api_key='...'))
+  judge = LangchainLLMWrapper(ChatOllama(model=JUDGE_MODEL, temperature=0))
+/Users/kushagra/Desktop/mac/doc_rag_latest/eval/ragas_eval.py:100: DeprecationWarning: LangchainEmbeddingsWrapper is deprecated and will be removed in a future version. Use the modern embedding providers instead: embedding_factory('openai', model='text-embedding-3-small', client=openai_client) or from ragas.embeddings import OpenAIEmbeddings, GoogleEmbeddings, HuggingFaceEmbeddings
+  embedder = LangchainEmbeddingsWrapper(store.embeddings)
+  id   1: answered
+  id   2: answered
+  id   4: answered
+  id   6: answered
+  id   8: answered
+  id  10: answered
+  id  12: answered
+  id  14: answered
+  id  16: refused by the gate, skipped (counts as a refusal error elsewhere)
+  id  18: answered
+  id  20: answered
+  id  22: answered
+  id  24: answered
+  id  26: answered
+  id  28: answered
+  id  30: answered
+  id  32: answered
+  id  34: answered
+  id  36: answered
+  id  38: answered
+  id  40: answered
+  id  42: answered
+  id  44: answered
+  id  52: answered
+  id  54: refused by the gate, skipped (counts as a refusal error elsewhere)
+  id  56: answered
+  id  58: answered
+  id  60: refused by the gate, skipped (counts as a refusal error elsewhere)
+  id  62: answered
+  id  64: answered
+Evaluating:   0%|          | 0/108 [00:00<?, ?it/s]Evaluating:   1%|          | 1/108 [00:12<23:09, 12.99s/it]Evaluating:   2%|▏         | 2/108 [00:18<14:53,  8.43s/it]Evaluating:   3%|▎         | 3/108 [00:24<13:10,  7.53s/it]Evaluating:   4%|▎         | 4/108 [00:30<11:55,  6.88s/it]Evaluating:   5%|▍         | 5/108 [00:39<12:46,  7.44s/it]Evaluating:   6%|▌         | 6/108 [00:43<10:49,  6.37s/it]Evaluating:   6%|▋         | 7/108 [00:46<09:03,  5.38s/it]Evaluating:   7%|▋         | 8/108 [00:49<07:48,  4.69s/it]Evaluating:   8%|▊         | 9/108 [01:03<12:26,  7.54s/it]Evaluating:   9%|▉         | 10/108 [01:07<10:26,  6.39s/it]Evaluating:  10%|█         | 11/108 [01:14<10:31,  6.51s/it]Evaluating:  11%|█         | 12/108 [01:18<09:17,  5.80s/it]Evaluating:  12%|█▏        | 13/108 [01:52<22:37, 14.28s/it]Evaluating:  13%|█▎        | 14/108 [01:56<17:36, 11.24s/it]Evaluating:  14%|█▍        | 15/108 [02:08<17:57, 11.59s/it]Evaluating:  15%|█▍        | 16/108 [02:16<15:44, 10.27s/it]Evaluating:  16%|█▌        | 17/108 [02:28<16:46, 11.06s/it]Evaluating:  17%|█▋        | 18/108 [02:32<13:23,  8.93s/it]Evaluating:  18%|█▊        | 19/108 [02:46<15:25, 10.40s/it]Evaluating:  19%|█▊        | 20/108 [02:52<13:03,  8.91s/it]Evaluating:  19%|█▉        | 21/108 [03:02<13:20,  9.20s/it]Evaluating:  20%|██        | 22/108 [03:06<11:08,  7.78s/it]Evaluating:  21%|██▏       | 23/108 [03:11<09:55,  7.01s/it]Evaluating:  22%|██▏       | 24/108 [03:18<09:52,  7.06s/it]Evaluating:  23%|██▎       | 25/108 [03:28<10:49,  7.83s/it]Evaluating:  24%|██▍       | 26/108 [03:32<08:58,  6.57s/it]Evaluating:  25%|██▌       | 27/108 [03:34<07:18,  5.41s/it]Evaluating:  26%|██▌       | 28/108 [03:43<08:36,  6.45s/it]Evaluating:  27%|██▋       | 29/108 [04:01<13:06,  9.95s/it]Evaluating:  28%|██▊       | 30/108 [04:08<11:30,  8.86s/it]Evaluating:  29%|██▊       | 31/108 [04:15<10:43,  8.36s/it]Evaluating:  30%|██▉       | 32/108 [04:21<09:52,  7.79s/it]Evaluating:  31%|███       | 33/108 [04:35<12:02,  9.64s/it]Evaluating:  31%|███▏      | 34/108 [04:42<10:40,  8.66s/it]Evaluating:  32%|███▏      | 35/108 [04:45<08:32,  7.01s/it]Evaluating:  33%|███▎      | 36/108 [04:53<08:40,  7.23s/it]Evaluating:  34%|███▍      | 37/108 [05:10<12:02, 10.17s/it]Evaluating:  35%|███▌      | 38/108 [05:15<10:15,  8.79s/it]Evaluating:  36%|███▌      | 39/108 [05:32<13:00, 11.31s/it]Evaluating:  37%|███▋      | 40/108 [05:40<11:40, 10.30s/it]Evaluating:  38%|███▊      | 41/108 [05:57<13:29, 12.08s/it]Evaluating:  39%|███▉      | 42/108 [06:02<10:57,  9.96s/it]Evaluating:  40%|███▉      | 43/108 [06:18<13:01, 12.03s/it]Evaluating:  41%|████      | 44/108 [06:24<10:44, 10.06s/it]Evaluating:  42%|████▏     | 45/108 [06:42<12:57, 12.34s/it]Evaluating:  43%|████▎     | 46/108 [06:47<10:44, 10.39s/it]Evaluating:  44%|████▎     | 47/108 [06:58<10:44, 10.56s/it]Evaluating:  44%|████▍     | 48/108 [07:03<08:54,  8.91s/it]Evaluating:  45%|████▌     | 49/108 [07:27<13:12, 13.43s/it]Evaluating:  46%|████▋     | 50/108 [07:41<12:58, 13.43s/it]Evaluating:  47%|████▋     | 51/108 [08:05<15:47, 16.62s/it]Evaluating:  48%|████▊     | 52/108 [08:13<13:01, 13.95s/it]Evaluating:  49%|████▉     | 53/108 [08:25<12:13, 13.34s/it]Evaluating:  50%|█████     | 54/108 [08:38<12:09, 13.50s/it]Evaluating:  51%|█████     | 55/108 [08:49<11:06, 12.57s/it]Evaluating:  52%|█████▏    | 56/108 [08:56<09:23, 10.83s/it]Evaluating:  53%|█████▎    | 57/108 [09:16<11:41, 13.75s/it]Evaluating:  54%|█████▎    | 58/108 [09:30<11:28, 13.77s/it]Evaluating:  55%|█████▍    | 59/108 [09:58<14:43, 18.03s/it]Evaluating:  56%|█████▌    | 60/108 [10:08<12:36, 15.75s/it]Evaluating:  56%|█████▋    | 61/108 [10:21<11:40, 14.90s/it]Evaluating:  57%|█████▋    | 62/108 [10:35<11:06, 14.48s/it]Evaluating:  58%|█████▊    | 63/108 [10:47<10:22, 13.82s/it]Evaluating:  59%|█████▉    | 64/108 [10:54<08:34, 11.70s/it]Evaluating:  60%|██████    | 65/108 [11:03<07:55, 11.05s/it]Evaluating:  61%|██████    | 66/108 [11:18<08:26, 12.05s/it]Evaluating:  62%|██████▏   | 67/108 [11:34<09:07, 13.35s/it]Evaluating:  63%|██████▎   | 68/108 [11:41<07:40, 11.50s/it]Evaluating:  64%|██████▍   | 69/108 [12:13<11:25, 17.58s/it]Evaluating:  65%|██████▍   | 70/108 [12:28<10:40, 16.86s/it]Evaluating:  66%|██████▌   | 71/108 [12:57<12:35, 20.43s/it]Evaluating:  67%|██████▋   | 72/108 [13:14<11:34, 19.30s/it]Evaluating:  68%|██████▊   | 73/108 [13:29<10:30, 18.00s/it]Evaluating:  69%|██████▊   | 74/108 [13:39<08:55, 15.75s/it]Evaluating:  69%|██████▉   | 75/108 [14:00<09:30, 17.28s/it]Evaluating:  70%|███████   | 76/108 [14:07<07:37, 14.31s/it]Evaluating:  71%|███████▏  | 77/108 [14:25<07:58, 15.45s/it]Evaluating:  72%|███████▏  | 78/108 [14:40<07:37, 15.24s/it]Evaluating:  73%|███████▎  | 79/108 [14:46<06:02, 12.51s/it]Evaluating:  74%|███████▍  | 80/108 [14:53<05:01, 10.78s/it]Evaluating:  75%|███████▌  | 81/108 [15:11<05:46, 12.83s/it]Evaluating:  76%|███████▌  | 82/108 [15:25<05:45, 13.28s/it]Evaluating:  77%|███████▋  | 83/108 [15:55<07:38, 18.34s/it]Evaluating:  78%|███████▊  | 84/108 [16:03<06:07, 15.32s/it]Evaluating:  79%|███████▊  | 85/108 [16:25<06:32, 17.08s/it]Evaluating:  80%|███████▉  | 86/108 [16:39<05:58, 16.29s/it]Evaluating:  81%|████████  | 87/108 [16:45<04:34, 13.07s/it]Evaluating:  81%|████████▏ | 88/108 [16:51<03:41, 11.08s/it]Evaluating:  82%|████████▏ | 89/108 [17:14<04:38, 14.67s/it]Evaluating:  83%|████████▎ | 90/108 [17:29<04:27, 14.84s/it]Evaluating:  84%|████████▍ | 91/108 [17:36<03:30, 12.36s/it]Evaluating:  85%|████████▌ | 92/108 [17:44<02:55, 10.95s/it]Evaluating:  86%|████████▌ | 93/108 [17:58<02:58, 11.91s/it]Evaluating:  87%|████████▋ | 94/108 [18:14<03:03, 13.13s/it]Evaluating:  88%|████████▊ | 95/108 [18:20<02:24, 11.12s/it]Evaluating:  89%|████████▉ | 96/108 [18:28<02:02, 10.18s/it]Evaluating:  90%|████████▉ | 97/108 [18:45<02:14, 12.20s/it]Evaluating:  91%|█████████ | 98/108 [18:58<02:05, 12.50s/it]Evaluating:  92%|█████████▏| 99/108 [19:26<02:34, 17.14s/it]Evaluating:  93%|█████████▎| 100/108 [19:34<01:53, 14.23s/it]Evaluating:  94%|█████████▎| 101/108 [19:50<01:43, 14.83s/it]Evaluating:  94%|█████████▍| 102/108 [20:02<01:24, 14.15s/it]Evaluating:  95%|█████████▌| 103/108 [20:08<00:57, 11.57s/it]Evaluating:  96%|█████████▋| 104/108 [20:14<00:39,  9.94s/it]Evaluating:  97%|█████████▋| 105/108 [20:28<00:33, 11.01s/it]Evaluating:  98%|█████████▊| 106/108 [20:40<00:22, 11.42s/it]Evaluating:  99%|█████████▉| 107/108 [20:52<00:11, 11.66s/it]Evaluating: 100%|██████████| 108/108 [21:00<00:00, 10.56s/it]Evaluating: 100%|██████████| 108/108 [21:00<00:00, 11.67s/it]
+
+=== RAGAS averages over 27 questions (higher is better, max 1.0) ===
+  faithfulness                             0.900   (NaN rows ignored: 0)
+  answer_relevancy                         0.737   (NaN rows ignored: 0)
+  llm_context_precision_with_reference     0.929   (NaN rows ignored: 0)
+  context_recall                           0.981   (NaN rows ignored: 0)
+
+Per-question scores saved to eval/ragas_qwen.csv
