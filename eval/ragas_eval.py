@@ -68,7 +68,9 @@ def get_contexts(retriever, question):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--n", type=int, default=30, help="how many answerable questions to score")
+    parser.add_argument("--out", default=None, help="where to save per-question scores (default: eval/ragas_results.csv)")
     args = parser.parse_args()
+    out_csv = Path(args.out) if args.out else OUT_CSV
 
     store = VectorStore()
     retriever = RoleFilteredRetriever(
@@ -106,13 +108,13 @@ def main():
 
     df = scores.to_pandas()
     df.insert(0, "id", ids)
-    df.to_csv(OUT_CSV, index=False)
+    df.to_csv(out_csv, index=False)
 
     print(f"\n=== RAGAS averages over {len(df)} questions (higher is better, max 1.0) ===")
     for col in df.columns:
         if col not in ("id", "user_input", "retrieved_contexts", "response", "reference"):
             print(f"  {col:<40} {df[col].mean():.3f}   (NaN rows ignored: {int(df[col].isna().sum())})")
-    print(f"\nPer-question scores saved to {OUT_CSV}")
+    print(f"\nPer-question scores saved to {out_csv}")
 
 
 if __name__ == "__main__":
