@@ -39,6 +39,7 @@ Many organisations can't paste confidential documents, such as contracts, HR fil
 | | |
 |---|---|
 | **Upload and ask** | PDF, Word, Excel, PowerPoint, HTML, CSV, TXT and Markdown, up to 100 MB each. Answers stream in and cite their sources, for example `[Source 1: report.pdf, page 4]`. |
+| **Open the source** | Click a citation to open the cited page. PDFs show the original page with the passage highlighted; other file types show the stored text of the page with the passage highlighted. |
 | **Says when it doesn't know** | If the documents don't contain the answer, it replies "I couldn't find this in the provided documents." instead of guessing. |
 | **Reads scans and diagrams** | Scanned pages go through OCR (Tesseract). Pages with diagrams are described by a local vision model, so their content can be searched. |
 | **Understands forms** | Admit cards and application forms are split into label/value fields, so "what is the roll number?" or "what are the details?" find the right value. |
@@ -322,7 +323,6 @@ start.sh             Starts and stops the app in Docker with one command
 | **No follow-up questions.** "What about the second one?" isn't understood. | Every question is answered on its own. | Rewrite the question using the previous turn before searching. |
 | **Broad questions** like "what is this document about?" are often refused. | No single passage matches them well enough to pass the refusal gate. | Store a short summary passage for each document at upload. |
 | **Forms and tables.** Forms are detected only when the label is left of the value; tables are read as flat text. | Form detection uses a simple layout rule and a hand-written synonym list. | Support labels above values, and keep tables as rows and columns. |
-| **Page preview for PDFs only.** | Originals of other file types aren't stored. | Show the stored source passage for other file types. |
 | **Not everything is protected.** The embedding vectors and the audit log are unencrypted, the passphrase is visible to `docker inspect`, and CORS allows all origins. | ChromaDB needs plain vectors to search. The port is bound to localhost, which limits the CORS risk. | Use an encrypted disk volume, Docker secrets via `RAG_PASSPHRASE_FILE`, and restrict CORS to the app's own address. |
 
 ## Tech stack
