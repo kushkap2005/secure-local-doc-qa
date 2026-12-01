@@ -16,16 +16,13 @@
 </p>
 
 <p align="center">
+  <a href="docs/screenshot.png">Screenshot</a> ·
   <a href="#features">Features</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#security">Security</a> ·
   <a href="#benchmark-qwen-25-7b-vs-llama-31-8b">Benchmark</a> ·
   <a href="#run-with-docker">Setup</a> ·
   <a href="#limitations-and-next-steps">Limitations</a>
-</p>
-
-<p align="center">
-  <img src="docs/screenshot.png" alt="The app answering a question with page citations, and refusing a question the documents don't cover" width="900">
 </p>
 
 > [!NOTE]
