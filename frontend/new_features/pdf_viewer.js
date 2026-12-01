@@ -49,6 +49,7 @@
     .pv-text { position:absolute; inset:0; overflow:hidden; line-height:1; }
     .pv-text span { position:absolute; white-space:pre; color:transparent; transform-origin:0 0; cursor:text; }
     .pv-text .pv-hit { background:rgba(255,200,0,.42); border-radius:2px; }
+    .pv-text .pv-soft { background:rgba(255,200,0,.12); border-radius:2px; }
     .pv-msg { padding:40px 16px; text-align:center; font-size:14px; }
     .pv-frame { width:100%; height:100%; border:0; background:#fff; }
     .doc-item-name.pv-link { cursor:pointer; }
@@ -58,8 +59,9 @@
     .pv-textpage { max-width:780px; margin:0 auto; padding:28px 32px; border-radius:10px; white-space:pre-wrap;
                    overflow-wrap:anywhere; line-height:1.65; font-size:calc(14px * var(--pv-text-scale, 1));
                    background:var(--bg-panel, #11151f); border:1px solid var(--border, rgba(128,128,128,.3)); }
-    .pv-textpage mark { color:inherit; background:rgba(255,200,0,.28); border-radius:3px;
-                        box-shadow:0 0 0 2px rgba(255,200,0,.28); }
+    .pv-textpage mark { color:inherit; background:rgba(255,200,0,.42); border-radius:3px;
+                        box-shadow:0 0 0 2px rgba(255,200,0,.42); }
+    .pv-textpage .pv-soft { background:rgba(255,200,0,.10); border-radius:3px; }
   `;
   const style = document.createElement("style");
   style.textContent = css;
@@ -153,6 +155,45 @@
     return out;
   }
 
+  // ---------- which part of the passage did the answer use? ------------------
+  // The cited chunk is a block of a few hundred characters. To point at the
+  // exact sentences, compare them with the answer's own words: sentences that
+  // share several of them get the strong highlight, the rest of the chunk a
+  // faint one. Without an answer (or with no clear match) the whole chunk is
+  // highlighted, as before.
+  const STOP = new Set(("the a an and or but of to in on at by for with from as is are was were be been being it its this " +
+    "that these those there here what which who whom whose when where why how not no yes do does did has have had " +
+    "can could will would should may might must shall about into over under than then so such also only just very " +
+    "more most some any each all both other their they them his her he she we you your our us i me my mine source " +
+    "page document documents provided find found answer").split(" "));
+  function keyWords(answer) {
+    const clean = String(answer || "").replace(/\[source[^\]]*\]/gi, " ");
+    return new Set(words(clean).filter((w) => isWord(w) && w.length >= 3 && !STOP.has(w)));
+  }
+  function overlapCount(text, keys) {
+    const seen = new Set();
+    words(text).forEach((w) => { if (keys.has(w)) seen.add(w); });
+    return seen.size;
+  }
+  /** Sentences in text[start, end) that the answer used: [{start, end}] (may be empty). */
+  function usedSentences(text, start, end, keys) {
+    if (!keys || !keys.size) return [];
+    const need = keys.size <= 2 ? 1 : 2;
+    const out = [];
+    const re = /[^.!?\n]+(?:[.!?]+|\n|$)/g;
+    const part = text.slice(start, end);
+    let m;
+    while ((m = re.exec(part))) {
+      if (!m[0].trim()) { if (m[0] === "") re.lastIndex++; continue; }
+      const score = overlapCount(m[0], keys);
+      const lead = m[0].length - m[0].trimStart().length; // don't highlight the space before a sentence
+      if (score >= need) out.push({ start: start + m.index + lead, end: start + m.index + m[0].length, score });
+    }
+    if (!out.length) return [];
+    const best = Math.max(...out.map((x) => x.score));
+    return out.filter((x) => x.score >= Math.max(need, Math.ceil(best * 0.5)));
+  }
+
   // ---------- loading pdf.js and the PDF -------------------------------------
   let pdfjsPromise = null;
   function loadPdfJs() {
@@ -216,6 +257,7 @@
           <button type="button" data-a="next" aria-label="Next page">Next &rsaquo;</button>
           <button type="button" data-a="zoomout" aria-label="Zoom out">&minus;</button>
           <button type="button" data-a="zoomin" aria-label="Zoom in">+</button>
+          <button type="button" data-a="mode" hidden title="Switch between the PDF page and the text stored for it">Show text</button>
           <button type="button" data-a="close">Close</button>
         </div>
         <div class="pv-note" hidden></div>
@@ -238,6 +280,7 @@
     ui.btn("next").addEventListener("click", () => goTo(state_.page + 1));
     ui.btn("zoomin").addEventListener("click", () => zoom(1.2));
     ui.btn("zoomout").addEventListener("click", () => zoom(1 / 1.2));
+    ui.btn("mode").addEventListener("click", toggleMode);
     document.addEventListener("keydown", (e) => {
       if (ui.overlay.hidden) return;
       if (e.key === "Escape") close();
@@ -278,6 +321,25 @@
     ui.btn("next").disabled = !n || state_.page >= n;
     ui.btn("zoomin").disabled = !n || state_.scale >= MAX_SCALE;
     ui.btn("zoomout").disabled = !n || state_.scale <= MIN_SCALE;
+  }
+
+  /** PDFs only: switch between the page itself and the text stored for it.
+   *  The stored text is what search and the answer used, so for a picture
+   *  (a diagram described by the vision model) it is the only place where
+   *  the cited passage can be highlighted. */
+  function toggleMode() {
+    if (!state_.doc) return;
+    if (state_.mode === "pdf") {
+      state_.mode = "text";
+      state_.textNote = "This is the text stored for this page, which is what search and the answer used (for a picture, the description of it).";
+      ui.btn("mode").textContent = "Show page";
+      renderTextPage();
+    } else {
+      state_.mode = "pdf";
+      ui.btn("mode").textContent = "Show text";
+      if (state_.page > state_.doc.numPages) state_.page = state_.doc.numPages;
+      renderPage();
+    }
   }
 
   function goTo(n) {
@@ -372,13 +434,29 @@
         const useScatter = scattered.length >= 2 && (!range || wordsIn(scattered) / passageWords >= 0.4);
         const hits = useScatter ? scattered.filter((i) => i < divs.length) : rangeIdx;
         if (hits.length) {
-          hits.forEach((i) => divs[i].classList.add("pv-hit"));
-          if (divs[hits[0]]) divs[hits[0]].scrollIntoView({ block: "center" });
+          // join the cited lines back into sentences, then mark every line that
+          // belongs to a sentence the answer used
+          const keys = keyWords(t.answer);
+          let joined = "";
+          const at = hits.map((i) => {
+            if (joined) joined += " ";
+            const start = joined.length;
+            joined += strs[i] || "";
+            return { i, start, end: joined.length };
+          });
+          const used = usedSentences(joined, 0, joined.length, keys);
+          const strong = at.filter((a) => used.some((u) => a.start < u.end && a.end > u.start)).map((a) => a.i);
+          const sharp = strong.length > 0 && strong.length < hits.length;
+          hits.forEach((i) => divs[i].classList.add(sharp && !strong.includes(i) ? "pv-soft" : "pv-hit"));
+          const first = sharp ? strong[0] : hits[0];
+          if (divs[first]) divs[first].scrollIntoView({ block: "center" });
           ui.note.hidden = false;
-          ui.note.textContent = "The passage the answer used is highlighted.";
+          ui.note.textContent = sharp
+            ? "The lines the answer used are highlighted; the rest of the cited passage is lightly shaded."
+            : "The passage the answer used is highlighted.";
         } else {
           ui.note.hidden = false;
-          ui.note.textContent = "Couldn't pinpoint the passage on this page (the PDF's text layout differs from the saved text). Page shown instead.";
+          ui.note.textContent = "The passage can't be marked on this page (it is a picture, or its text is laid out differently). Click \u201cShow text\u201d to see the stored text with the passage highlighted.";
         }
       } else {
         ui.note.hidden = true;
@@ -483,19 +561,43 @@
       });
     }
 
+    // inside each cited chunk, the sentences the answer used get the strong
+    // highlight and the rest a faint one; with no clear match, the whole chunk
+    const keys = keyWords(t && t.answer);
+    const pieces = []; // {start, end, cls}
+    let sharp = false;
+    ranges.forEach((r) => {
+      const used = usedSentences(text, r.start, r.end, keys);
+      const covers = used.length && used[0].start <= r.start + 1 && used[used.length - 1].end >= r.end - 1 &&
+        used.reduce((n, u) => n + (u.end - u.start), 0) >= (r.end - r.start) * 0.9;
+      if (!used.length || covers) {
+        pieces.push({ start: r.start, end: r.end, cls: "strong" });
+        return;
+      }
+      sharp = true;
+      let p = r.start;
+      used.forEach((u) => {
+        if (u.start > p) pieces.push({ start: p, end: u.start, cls: "soft" });
+        pieces.push({ start: u.start, end: u.end, cls: "strong" });
+        p = u.end;
+      });
+      if (p < r.end) pieces.push({ start: p, end: r.end, cls: "soft" });
+    });
+
     const box = document.createElement("div");
     box.className = "pv-textpage";
     box.style.setProperty("--pv-text-scale", String(state_.textScale));
     // textContent only: document text is untrusted
     let pos = 0;
     let firstMark = null;
-    ranges.forEach((r) => {
-      if (r.start > pos) box.appendChild(document.createTextNode(text.slice(pos, r.start)));
-      const m = document.createElement("mark");
-      m.textContent = text.slice(r.start, r.end);
-      box.appendChild(m);
-      if (!firstMark) firstMark = m;
-      pos = r.end;
+    pieces.forEach((pc) => {
+      if (pc.start > pos) box.appendChild(document.createTextNode(text.slice(pos, pc.start)));
+      const el = document.createElement(pc.cls === "strong" ? "mark" : "span");
+      if (pc.cls === "soft") el.className = "pv-soft";
+      el.textContent = text.slice(pc.start, pc.end);
+      box.appendChild(el);
+      if (!firstMark && pc.cls === "strong") firstMark = el;
+      pos = pc.end;
     });
     if (pos < text.length) box.appendChild(document.createTextNode(text.slice(pos)));
     ui.stage.textContent = "";
@@ -506,7 +608,9 @@
       state_.textNote +
       (passage
         ? firstMark
-          ? " The passage the answer used is highlighted."
+          ? sharp
+            ? " The sentences the answer used are highlighted; the rest of the cited passage is lightly shaded."
+            : " The passage the answer used is highlighted."
           : " Couldn't pinpoint the passage, so the whole page is shown."
         : "");
     if (firstMark) firstMark.scrollIntoView({ block: "center" });
@@ -529,15 +633,17 @@
   }
 
   /** Open the viewer. hash: document id. page: 1-based. passage: text to highlight (optional). */
-  async function openViewer({ hash, name, page = 1, passage = "" }) {
+  async function openViewer({ hash, name, page = 1, passage = "", answer = "" }) {
     build();
     ui.stage.style.padding = "";
     ui.title.textContent = name || "Document";
     ui.note.hidden = true;
     ui.overlay.hidden = false;
-    state_ = { hash, doc: null, bytes: null, page: Math.max(1, page), scale: 1.3, target: { page: Math.max(1, page), passage }, token: state_.token + 1, native: null,
+    state_ = { hash, doc: null, bytes: null, page: Math.max(1, page), scale: 1.3, target: { page: Math.max(1, page), passage, answer }, token: state_.token + 1, native: null,
                mode: "pdf", textScale: state_.textScale || 1, textNote: "" };
     message("Loading\u2026");
+    ui.btn("mode").hidden = true;
+    ui.btn("mode").textContent = "Show text";
 
     if (name && !isPdfName(name)) {
       return openTextView("This file type isn't kept as an original, so this shows the text stored for the page.");
@@ -565,6 +671,7 @@
       return message("The stored file is not a valid PDF (" + got.buffer.byteLength + " bytes). Clear all documents and upload it again.");
     }
     if (state_.page > state_.doc.numPages) state_.page = state_.doc.numPages;
+    ui.btn("mode").hidden = false;
     // Start at "fit to window width" instead of a fixed zoom, so wide slide
     // pages aren't cut off. The zoom buttons still work from there.
     try {
@@ -666,7 +773,14 @@
         // (nothing to highlight) and may switch to the closest passage once found
         const pageOnly = head.parentElement.dataset.pageText === "1";
         const text = head.parentElement.querySelector(".source-passage-text");
-        openViewer({ hash, name, page, passage: text && !pageOnly ? text.textContent : "" });
+        // the answer this card belongs to: used to find the exact sentences
+        const row = head.closest(".msg-row");
+        const bubble = row && row.querySelector(".msg-bubble");
+        openViewer({
+          hash, name, page,
+          passage: text && !pageOnly ? text.textContent : "",
+          answer: bubble ? bubble.textContent : "",
+        });
       });
       head.insertBefore(b, head.lastElementChild);
     });
@@ -804,4 +918,5 @@
   window.__pvScatter = scatterHits; // for tests
   window.__pvMerge = mergeChunks; // for tests
   window.__pvMatch = chunkMatches; // for tests
+  window.__pvUsed = (text, keysFrom) => usedSentences(text, 0, text.length, keyWords(keysFrom)); // for tests
 })();
