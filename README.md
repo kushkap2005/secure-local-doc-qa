@@ -128,7 +128,7 @@ The answering model can be swapped with the `RAG_MODEL` environment variable. Bo
 
 ## Requirements
 
-- macOS or Linux with about 16 GB of RAM (developed on an Apple Silicon Mac with 16 GB)
+- About 16 GB of RAM. Built and tested on macOS (Apple Silicon, 16 GB). The Docker setup should also work on Linux and on Windows with Docker Desktop, but hasn't been tested there.
 - [Ollama](https://ollama.com), running on the host, with these models:
   ```bash
   ollama pull qwen2.5:7b-instruct   # answers questions
@@ -178,12 +178,19 @@ Documents, accounts and the vector store live in the Docker volume `ragdata`, so
 > To run from any folder, add an alias such as `alias docrag='/path/to/repo/start.sh'` to `~/.zshrc`.
 
 <details>
-<summary><b>Without the start script</b> (Linux, or by hand)</summary>
+<summary><b>Without the start script</b> (Linux, Windows, or by hand)</summary>
 
 `start.sh` is written for macOS. Elsewhere, start Ollama yourself, then:
 
 ```bash
+# Linux
 export RAG_PASSPHRASE='your passphrase'
+docker compose up --build
+```
+
+```powershell
+# Windows (PowerShell)
+$env:RAG_PASSPHRASE = 'your passphrase'
 docker compose up --build
 ```
 
