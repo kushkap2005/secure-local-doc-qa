@@ -24,10 +24,6 @@
   <a href="#limitations-and-next-steps">Limitations</a>
 </p>
 
-<p align="center">
-  <img src="docs/screenshot.png" alt="The app answering a question with page citations" width="900">
-</p>
-
 > [!NOTE]
 > After setup, the app works with the internet switched off. This is tested and recorded in [`docs/offline_proof.txt`](docs/offline_proof.txt).
 
@@ -259,7 +255,7 @@ src/
   prompt_guard.py    Prompt-injection screening
 frontend/            HTML, CSS and JavaScript for the web app (pdf.js for previews)
 eval/                Evaluation set, benchmark results and diagnostic scripts
-docs/                Offline proof and screenshot
+docs/                Offline proof
 start.sh             Starts and stops the app in Docker with one command
 ```
 
