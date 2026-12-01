@@ -11,6 +11,12 @@
  * If those two files are missing it falls back to the browser's own PDF
  * viewer (page jump works, highlighting does not).
  *
+ * Text view: Word, Excel, PowerPoint, HTML, CSV, TXT and MD files are not kept
+ * as originals (only as the encrypted text used for search), and neither are
+ * PDFs uploaded before the viewer existed. For those, the same window shows
+ * the stored text of the page instead (GET /documents/{hash}/pages/{page}/text,
+ * which checks the role the same way), with the cited passage highlighted.
+ *
  * It does not change app.js: it watches the chat and the document list and
  * adds its buttons, the same way badges.js and source_cards.js do.
  * To remove: delete the <script> line in index.html.
@@ -49,6 +55,11 @@
     .doc-item-name.pv-link:hover { text-decoration:underline; }
     .pv-open { font:inherit; font-size:12px; padding:2px 10px; border-radius:8px; cursor:pointer; color:inherit;
                background:transparent; border:1px solid var(--accent, #6366f1); }
+    .pv-textpage { max-width:780px; margin:0 auto; padding:28px 32px; border-radius:10px; white-space:pre-wrap;
+                   overflow-wrap:anywhere; line-height:1.65; font-size:calc(14px * var(--pv-text-scale, 1));
+                   background:var(--bg-panel, #11151f); border:1px solid var(--border, rgba(128,128,128,.3)); }
+    .pv-textpage mark { color:inherit; background:rgba(255,200,0,.28); border-radius:3px;
+                        box-shadow:0 0 0 2px rgba(255,200,0,.28); }
   `;
   const style = document.createElement("style");
   style.textContent = css;
@@ -178,19 +189,18 @@
       if (token && typeof unauthorizedHandler === "function") unauthorizedHandler("Please sign in again.");
       return { error: "Please sign in again." };
     }
-    if (res.status === 404) {
-      return {
-        error:
-          "No page preview is available for this document. Word, Excel, PowerPoint, HTML, CSV, TXT and MD files are not stored as originals, so only their extracted text is shown in the source cards. For a PDF uploaded before the viewer existed, an Admin can clear and re-upload it to enable viewing.",
-      };
-    }
+    if (res.status === 404) return { missing: true }; // no stored original: use the text view
     if (!res.ok) return { error: `Couldn't load the PDF (error ${res.status}).` };
     return { buffer: await res.arrayBuffer() };
   }
 
   // ---------- the viewer window ----------------------------------------------
   let ui = null;
-  let state_ = { hash: null, doc: null, bytes: null, page: 1, scale: 1.3, target: null, token: 0, native: null };
+  let state_ = { hash: null, doc: null, bytes: null, page: 1, scale: 1.3, target: null, token: 0, native: null,
+                 mode: "pdf", textScale: 1, textNote: "" };
+  const TEXT_MIN = 0.8;
+  const TEXT_MAX = 1.6;
+  const isPdfName = (name) => /\.pdf$/i.test(name || "");
 
   function build() {
     if (ui) return ui;
@@ -198,7 +208,7 @@
     overlay.className = "pv-overlay";
     overlay.hidden = true;
     overlay.innerHTML = `
-      <div class="pv" role="dialog" aria-modal="true" aria-label="PDF viewer">
+      <div class="pv" role="dialog" aria-modal="true" aria-label="Document viewer">
         <div class="pv-bar">
           <div class="pv-title"></div>
           <button type="button" data-a="prev" aria-label="Previous page">&lsaquo; Prev</button>
@@ -271,12 +281,27 @@
   }
 
   function goTo(n) {
+    if (state_.mode === "text") {
+      if (n < 1 || n === state_.page) return;
+      if (n > state_.page && ui.btn("next").disabled) return; // no stored text after this page
+      state_.page = n;
+      renderTextPage();
+      return;
+    }
     if (!state_.doc || n < 1 || n > state_.doc.numPages) return;
     state_.page = n;
     renderPage();
   }
 
   function zoom(f) {
+    if (state_.mode === "text") {
+      state_.textScale = Math.max(TEXT_MIN, Math.min(TEXT_MAX, state_.textScale * f));
+      const box = ui.stage.querySelector(".pv-textpage");
+      if (box) box.style.setProperty("--pv-text-scale", String(state_.textScale));
+      ui.btn("zoomin").disabled = state_.textScale >= TEXT_MAX - 1e-9;
+      ui.btn("zoomout").disabled = state_.textScale <= TEXT_MIN + 1e-9;
+      return;
+    }
     if (!state_.doc) return;
     state_.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, state_.scale * f));
     renderPage();
@@ -378,18 +403,151 @@
     ui.note.textContent = note || "Using the browser's own PDF viewer. Add the pdf.js files in frontend/vendor/pdfjs to get highlighting.";
   }
 
+  // ---------- text view: documents without a stored original -----------------
+  /** Chunks of a page can overlap (the end of one repeats at the start of the
+   *  next). Join them into one text without the repeats, and remember where
+   *  each chunk sits in it, so a cited chunk can be highlighted in place. */
+  function mergeChunks(chunks) {
+    let text = "";
+    const spans = [];
+    chunks.forEach((raw) => {
+      const c = String(raw || "");
+      if (!c) return;
+      let k = 0;
+      for (let n = Math.min(text.length, c.length, 600); n >= 20; n--) {
+        if (text.endsWith(c.slice(0, n))) {
+          k = n;
+          break;
+        }
+      }
+      if (k) {
+        const start = text.length - k;
+        text += c.slice(k);
+        spans.push({ start, end: text.length, chunk: c });
+      } else {
+        if (text) text += "\n\n";
+        const start = text.length;
+        text += c;
+        spans.push({ start, end: text.length, chunk: c });
+      }
+    });
+    return { text, spans };
+  }
+
+  /** Is this stored chunk the cited passage? Same text, or most of its
+   *  3-word runs appear in the passage (the card may trim or re-space it). */
+  function chunkMatches(chunk, passage) {
+    const cw = words(chunk).filter(isWord);
+    const pw = words(passage).filter(isWord);
+    if (!cw.length || !pw.length) return false;
+    if (cw.join(" ") === pw.join(" ")) return true;
+    if (cw.length < 3) return false;
+    const hay = " " + pw.join(" ") + " ";
+    let hit = 0;
+    let total = 0;
+    for (let i = 0; i + 3 <= cw.length; i++) {
+      total++;
+      if (hay.indexOf(" " + cw.slice(i, i + 3).join(" ") + " ") >= 0) hit++;
+    }
+    return hit / total >= 0.5;
+  }
+
+  async function renderTextPage() {
+    const myToken = ++state_.token;
+    const { hash, page } = state_;
+    message("Loading\u2026");
+    ui.info.textContent = `Page ${page}`;
+    const found = await fetchPageText(hash, page, "");
+    if (myToken !== state_.token || ui.overlay.hidden) return;
+    if (!found) {
+      message(
+        page === 1
+          ? "The text of this document isn't available. It may no longer be visible to your role, or it was removed."
+          : `There is no stored text for page ${page}.`
+      );
+      ui.info.textContent = `Page ${page}`;
+      ui.btn("prev").disabled = page <= 1;
+      return;
+    }
+
+    const { text, spans } = mergeChunks(found.chunks);
+    const t = state_.target;
+    const passage = t && t.page === page ? t.passage : "";
+    // character ranges to highlight, merged where they touch
+    const ranges = [];
+    if (passage) {
+      spans.filter((sp) => chunkMatches(sp.chunk, passage)).forEach((sp) => {
+        const last = ranges[ranges.length - 1];
+        if (last && sp.start <= last.end) last.end = Math.max(last.end, sp.end);
+        else ranges.push({ start: sp.start, end: sp.end });
+      });
+    }
+
+    const box = document.createElement("div");
+    box.className = "pv-textpage";
+    box.style.setProperty("--pv-text-scale", String(state_.textScale));
+    // textContent only: document text is untrusted
+    let pos = 0;
+    let firstMark = null;
+    ranges.forEach((r) => {
+      if (r.start > pos) box.appendChild(document.createTextNode(text.slice(pos, r.start)));
+      const m = document.createElement("mark");
+      m.textContent = text.slice(r.start, r.end);
+      box.appendChild(m);
+      if (!firstMark) firstMark = m;
+      pos = r.end;
+    });
+    if (pos < text.length) box.appendChild(document.createTextNode(text.slice(pos)));
+    ui.stage.textContent = "";
+    ui.stage.appendChild(box);
+
+    ui.note.hidden = false;
+    ui.note.textContent =
+      state_.textNote +
+      (passage
+        ? firstMark
+          ? " The passage the answer used is highlighted."
+          : " Couldn't pinpoint the passage, so the whole page is shown."
+        : "");
+    if (firstMark) firstMark.scrollIntoView({ block: "center" });
+
+    ui.btn("prev").disabled = page <= 1;
+    ui.btn("zoomin").disabled = state_.textScale >= TEXT_MAX - 1e-9;
+    ui.btn("zoomout").disabled = state_.textScale <= TEXT_MIN + 1e-9;
+    ui.btn("next").disabled = true;
+    // is there a next page? ask quietly, then enable the button
+    const next = await fetchPageText(hash, page + 1, "");
+    if (myToken !== state_.token || ui.overlay.hidden) return;
+    ui.btn("next").disabled = !next;
+  }
+
+  function openTextView(note) {
+    state_.mode = "text";
+    state_.textNote = note;
+    ui.stage.style.padding = "";
+    return renderTextPage();
+  }
+
   /** Open the viewer. hash: document id. page: 1-based. passage: text to highlight (optional). */
   async function openViewer({ hash, name, page = 1, passage = "" }) {
     build();
     ui.stage.style.padding = "";
-    ui.title.textContent = name || "PDF";
+    ui.title.textContent = name || "Document";
     ui.note.hidden = true;
     ui.overlay.hidden = false;
-    state_ = { hash, doc: null, bytes: null, page: Math.max(1, page), scale: 1.3, target: { page: Math.max(1, page), passage }, token: state_.token + 1, native: null };
+    state_ = { hash, doc: null, bytes: null, page: Math.max(1, page), scale: 1.3, target: { page: Math.max(1, page), passage }, token: state_.token + 1, native: null,
+               mode: "pdf", textScale: state_.textScale || 1, textNote: "" };
     message("Loading\u2026");
+
+    if (name && !isPdfName(name)) {
+      return openTextView("This file type isn't kept as an original, so this shows the text stored for the page.");
+    }
 
     const [got, lib] = await Promise.all([fetchPdfBytes(hash), loadPdfJs()]);
     if (ui.overlay.hidden || state_.hash !== hash) return; // closed meanwhile
+    if (got.missing) {
+      return openTextView("The original of this PDF isn't stored (it was uploaded before the viewer existed), so this shows the text stored for the page.");
+    }
     if (got.error) return message(got.error);
 
     if (!lib) return showNative(got.buffer, state_.page);
@@ -434,7 +592,7 @@
       if (n.dataset.pvReady) return;
       n.dataset.pvReady = "1";
       n.classList.add("pv-link");
-      n.title = "Open this PDF";
+      n.title = isPdfName(n.textContent.trim()) ? "Open this PDF" : "Show this document's text";
       n.tabIndex = 0;
       n.setAttribute("role", "button");
       const go = () => {
@@ -498,8 +656,11 @@
       const b = document.createElement("button");
       b.type = "button";
       b.className = "pv-open";
-      b.textContent = "Open PDF";
-      b.title = "Open the PDF at this page with the passage highlighted";
+      const ext = (/\.([a-z0-9]{1,5})$/i.exec(name) || [])[1];
+      b.textContent = ext ? `Open ${ext.toUpperCase()}` : "Open file"; // e.g. Open PDF, Open DOCX, Open TXT
+      b.title = isPdfName(name)
+        ? "Open the PDF at this page with the passage highlighted"
+        : "Show the stored text of this page with the passage highlighted";
       b.addEventListener("click", () => {
         // checked at click time: a saved answer's card first shows the whole page
         // (nothing to highlight) and may switch to the closest passage once found
@@ -641,4 +802,6 @@
 
   window.__pvFindRange = findRange; // for tests
   window.__pvScatter = scatterHits; // for tests
+  window.__pvMerge = mergeChunks; // for tests
+  window.__pvMatch = chunkMatches; // for tests
 })();
