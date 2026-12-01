@@ -39,7 +39,7 @@ Many organisations can't paste confidential documents, such as contracts, HR fil
 | | |
 |---|---|
 | **Upload and ask** | PDF, Word, Excel, PowerPoint, HTML, CSV, TXT and Markdown, up to 100 MB each. Answers stream in and cite their sources, for example `[Source 1: report.pdf, page 4]`. |
-| **Open the source** | Click a citation to open the cited page. PDFs show the original page with the passage highlighted; other file types show the stored text of the page with the passage highlighted. |
+| **Open the source** | Click a citation to open the cited page with the sentences the answer used highlighted. PDFs open on the original page, with a **Show text** switch for diagram pages; other file types show the stored text of the page. |
 | **Says when it doesn't know** | If the documents don't contain the answer, it replies "I couldn't find this in the provided documents." instead of guessing. |
 | **Reads scans and diagrams** | Scanned pages go through OCR (Tesseract). Pages with diagrams are described by a local vision model, so their content can be searched. |
 | **Understands forms** | Admit cards and application forms are split into label/value fields, so "what is the roll number?" or "what are the details?" find the right value. |
