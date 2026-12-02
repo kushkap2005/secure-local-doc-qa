@@ -48,7 +48,7 @@ NOT_FOUND_ANSWER = "I couldn't find this in the provided documents."
 
 
 class AskStreamRequest(BaseModel):
-    question: str = Field(..., min_length=1)
+    question: str = Field(..., min_length=1, max_length=2000)  # same limit as POST /ask
     top_k: int = Field(default=5, ge=1, le=20)
 
 
@@ -71,6 +71,8 @@ def make_router(store, shared_docs_id: str, visible_hashes) -> APIRouter:
         current_user: dict = Depends(require_role("Guest")),
     ):
         # --- same checks, in the same order, as POST /ask in api.py ---------
+        if not request.question.strip():
+            raise HTTPException(status_code=400, detail="Please type a question.")
         allowed = visible_hashes(current_user["role"])
         if store.count(shared_docs_id, allowed) == 0:
             raise HTTPException(
