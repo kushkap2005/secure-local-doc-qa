@@ -121,7 +121,7 @@ def install(store):
         if not fixed or fixed.strip().lower() == question.strip().lower():
             return results
 
-        print(f"spellfix: {question!r} -> {fixed!r}")
+        print("spellfix: retrying the search with a spelling-corrected question")  # never the question itself
         # Same role filter on the second search as on the first.
         second = original_query(
             fixed, user_id=user_id, top_k=top_k, allowed_hashes=allowed_hashes

@@ -268,6 +268,27 @@ def list_documents(current_user: dict = Depends(require_role("Guest"))):
 log = logging.getLogger("rag.api")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
+
+class _HideQueryStrings(logging.Filter):
+    """Cut "?..." off request paths in the access log.
+
+    The source viewer sends the question as ?q=..., and uvicorn's access log
+    would otherwise print it in plain text into the container log, even with
+    encryption at rest on. The path itself is kept, so the log still shows
+    which routes were called.
+    """
+
+    def filter(self, record):
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                a.split("?", 1)[0] if isinstance(a, str) and a.startswith("/") else a
+                for a in record.args
+            )
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_HideQueryStrings())
+
 # Only one PDF is indexed at a time. OCR and the vision model are heavy, and two
 # identical uploads arriving together would otherwise both pass the duplicate check.
 INGEST_LOCK = threading.Lock()
