@@ -450,6 +450,22 @@ def ask(
         )
 
 
+def _delete_all_page_caches() -> None:
+    """Remove every cached page text (OCR and diagram descriptions), including
+    half-written .part files. Used when all documents are cleared, so nothing
+    read from the old documents stays on disk."""
+    cache_dir = Path(__file__).resolve().parent.parent / "data" / "page_cache"
+    try:
+        for f in cache_dir.iterdir():
+            if f.suffix in (".json", ".part"):
+                try:
+                    f.unlink()
+                except OSError:
+                    log.exception("Could not delete the page cache file %s", f.name)
+    except FileNotFoundError:
+        pass
+
+
 # NOTE: the old POST /reset route (added only so the browser's page-unload
 # sendBeacon could call it) is intentionally gone. sendBeacon can't send an
 # Authorization header, so keeping an unauthenticated /reset would let
@@ -459,6 +475,7 @@ def reset(current_user: dict = Depends(require_role("Admin"))):
     store.reset(SHARED_DOCS_ID)
     clear_document_permissions()  # no documents left, so forget their levels too
     delete_all_pdfs()  # and the stored PDF files
+    _delete_all_page_caches()  # and the cached OCR / diagram text
     return {"chunks_indexed": store.count(SHARED_DOCS_ID)}
 
 
