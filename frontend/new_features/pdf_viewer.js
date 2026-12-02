@@ -664,7 +664,7 @@
     const looksLikePdf = String.fromCharCode(...head) === "%PDF-";
     try {
       if (!looksLikePdf) throw new Error("the stored file does not start with %PDF (" + got.buffer.byteLength + " bytes)");
-      state_.doc = await lib.getDocument({ data: got.buffer.slice(0) }).promise;
+      state_.doc = await lib.getDocument({ data: got.buffer.slice(0), isEvalSupported: false }).promise;
     } catch (e) {
       console.error("PDF viewer: pdf.js could not open the file", e);
       if (looksLikePdf) return showNative(got.buffer, state_.page, "The built-in reader couldn't parse this file, so the browser's own PDF viewer is used (no highlighting)."); // the browser's viewer can usually still show it
